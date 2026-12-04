@@ -187,6 +187,22 @@ public class MastodonClientTest {
         verify(response, never()).getBody();
     }
 
+    /** Checks both HTTP Retry-After formats and the malformed header fallback.
+     * @author Nabeel Ali */
+    @Test
+    public void readsRetryAfter() {
+        when(response.getStatus()).thenReturn(429);
+        pending.complete(response);
+        for (String header : List.of("12", "Sun, 06 Nov 1994 08:49:37 GMT", "invalid")) {
+            when(response.getSingleHeader("Retry-After")).thenReturn(java.util.Optional.of(header));
+            var failure = assertThrows(CompletionException.class,
+                    () -> client.fetchLatest("java").toCompletableFuture().join());
+            var error = (MastodonException) failure.getCause();
+            assertTrue(error.retryable());
+            assertEquals(header.equals("12") ? 12 : 0, error.retryAfter().toSeconds());
+        }
+    }
+
     /**
      * Recognizes timeouts even when asynchronous operations wrap their causes.
      * @author Nabeel Ali

@@ -184,7 +184,7 @@ public final class MastodonClient {
             return instance.endsWith("/") ? instance.substring(0, instance.length() - 1) : instance;
         } catch (IllegalArgumentException failure) {
             // Do not retain configuration values in the exception or its cause.
-            throw new MastodonException(503, "Configure a valid Mastodon HTTPS instance and access token.");
+            throw new MastodonException(503, "Configure a valid Mastodon HTTPS instance and access token.", false, Duration.ZERO);
         }
     }
 
@@ -210,9 +210,10 @@ public final class MastodonClient {
                 }
             case 401:
             case 403:
-                throw new MastodonException(502, "Mastodon authentication failed. Check the access token and read:statuses permission.");
+                throw new MastodonException(502, "Mastodon authentication failed. Check the access token and read:statuses permission.", false, Duration.ZERO);
             case 429:
-                throw new MastodonException(503, "Mastodon is rate limiting requests. Please try again later.");
+                throw new MastodonException(503, "Mastodon is rate limiting requests. Please try again later.",
+                        true, retryDelay(response));
             case 503:
                 throw new MastodonException(503, "Mastodon is temporarily unavailable. Please try again later.");
             case 504:
@@ -220,6 +221,25 @@ public final class MastodonClient {
             default:
                 throw new MastodonException(502, "Unable to retrieve posts from Mastodon. Please try again later.");
         }
+    }
+
+    /** Reads Retry-After as seconds or an HTTP date.
+     * @param response rate-limited response
+     * @return minimum wait, or zero when the header is absent or invalid
+     * @author Nabeel Ali */
+    private Duration retryDelay(WSResponse response) {
+        return response.getSingleHeader("Retry-After").map(value -> {
+            try {
+                return Duration.ofSeconds(Math.max(0, Long.parseLong(value)));
+            } catch (NumberFormatException dateHeader) {
+                try {
+                    var date = java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME);
+                    return Duration.ofSeconds(Math.max(0, date.toEpochSecond() - java.time.Instant.now().getEpochSecond()));
+                } catch (java.time.format.DateTimeParseException invalid) {
+                    return Duration.ZERO;
+                }
+            }
+        }).orElse(Duration.ZERO);
     }
 
     /**

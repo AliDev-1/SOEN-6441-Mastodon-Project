@@ -122,3 +122,8 @@ The project has eleven phases. Phase 11 (Documentation) is the final phase.
 3. Describe the architecture so I can turn it into a diagram.
 4. Review my Javadoc comments for clarity and completeness.
 5. How do I package the generated Javadoc and coverage reports?
+
+## Delivery 2 phase 3 — Live session actors
+
+Nabeel requested “go ahead and implement phase 3”. Codex assisted with implementation
+of the typed actors, retry metadata, Java TestKit tests and verification notes.

@@ -113,3 +113,14 @@ pending responses, invalid cursors, empty or repeated pages, and a failed
 second request followed by a successful retry. All 91 tests passed under
 `sbt -batch test jacoco javadoc`. Line, method and branch coverage were 100%,
 and Javadoc generation succeeded. Verification used simulated HTTP responses.
+
+## Delivery 2 phase 3 — Session actors and supervision
+
+Ran `sbt -batch test jacoco javadoc`. All 96 cases passed in both test runs.
+JaCoCo reported 314/314 measured lines, 150/150 branches and 73/73 methods.
+Javadoc generation succeeded. The Java Typed TestKit suite runs all three
+actors in a real ActorSystem with a mocked API and manual scheduler. It checks
+session isolation, history, stale replies, cursor advancement, duplicate
+suppression, disconnect cleanup, transient recovery, rate-limit timing and
+permanent errors. A separate client test checks Retry-After header parsing.
+Socket creation and browser delivery are tracked under D2 phase 5.

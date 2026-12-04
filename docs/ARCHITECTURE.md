@@ -91,3 +91,21 @@ or streaming API. Play's internal runtime is not an application actor design.
 
 See [the detailed design](DESIGN.md) for validation, failure mapping, cache policy,
 counting rules, formulas, and limitations.
+
+## Delivery 2 phase 3 — Live search actors
+
+Each connection will spawn a UserSessionActor with its own event recipient.
+It validates Search messages, records normalized terms, and starts a supervisor
+for the active hashtag. Starting another valid search stops the previous
+supervisor, clears delivered IDs, and advances a generation counter that
+filters late replies. Session events carry history, ordered posts, or a safe
+error. Stopping the session terminates its children and cancels their timers.
+
+LiveSearchSupervisor starts one TimelineWorker for each fetch. The worker
+sends an asynchronous result through its mailbox and terminates after reporting
+the outcome. The supervisor owns the cursor and schedules the next worker
+after completion. On transient failures it retains the cursor and doubles
+the retry delay up to 32 polling intervals, respecting longer Retry-After
+values. Authentication or configuration errors stop that search. The user
+session remains available for further searches. The browser socket adapter
+is a later implementation phase.
