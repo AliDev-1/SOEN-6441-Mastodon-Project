@@ -28,7 +28,7 @@ import static play.inject.Bindings.bind;
 /**
  * Verifies the client through mocked HTTP requests, never through the live API.
  * <p>AI assistance: implementation and test-design support for Phase 4 request
- * contracts, asynchronous completion, and failure partitions.</p>
+ * contracts, asynchronous completion, failure partitions, and D2 timeline pagination.</p>
  * @author Nabeel Ali
  */
 public class MastodonClientTest {
@@ -272,6 +272,82 @@ public class MastodonClientTest {
             assertEquals(List.of(), injected.fetchPosts("java", null).toCompletableFuture().join());
             assertSame(injected, app.injector().instanceOf(MastodonClient.class));
         });
+    }
+
+    /**
+     * Checks fresh seed requests, API ordering and the ten-post boundary.
+     * @author Nabeel Ali
+     */
+    @Test
+    public void fetchesFreshLatestTen() {
+        pending.complete(response);
+        for (int count : List.of(0, 3, 10, 11)) {
+            var ids = java.util.stream.IntStream.range(0, count).mapToObj(i -> "opaque-" + i).toList();
+            when(response.getBody()).thenReturn(body(ids));
+            var result = client.fetchLatest("java");
+            if (count > 10) {
+                assertFailure(result, 502, "Mastodon returned invalid post data.");
+            } else {
+                assertEquals(ids, result.toCompletableFuture().join().stream().map(Post::getId).toList());
+            }
+        }
+        verify(request, times(4)).addQueryParameter("limit", "10");
+        verify(request, never()).addQueryParameter(eq("min_id"), anyString());
+        verify(request, times(4)).get();
+    }
+
+    /**
+     * Drains a burst with an overlapping boundary and a repeated terminal page.
+     * @author Nabeel Ali
+     */
+    @Test
+    public void catchesUpAcrossPages() {
+        var first = java.util.stream.IntStream.rangeClosed(1, 40).mapToObj(i -> "post-" + i).toList();
+        when(response.getBody()).thenReturn(body(first.reversed()), body(List.of("next", "post-40")),
+                body(List.of("next")));
+        var result = client.fetchNewer("java", "start&cursor");
+        assertFalse(result.toCompletableFuture().isDone());
+        pending.complete(response);
+        var expected = new java.util.ArrayList<>(first);
+        expected.add("next");
+        assertEquals(expected, result.toCompletableFuture().join().stream().map(Post::getId).toList());
+        var order = inOrder(request);
+        for (String cursor : List.of("start&cursor", "post-40", "next")) {
+            order.verify(request).addQueryParameter("min_id", cursor);
+            order.verify(request).get();
+        }
+        verify(request, times(3)).get();
+    }
+
+    /**
+     * Checks empty polls, stationary cursors and retries after a later page fails.
+     * @author Nabeel Ali
+     */
+    @Test
+    public void retriesFromOriginalCursor() {
+        pending.complete(response);
+        for (String missing : new String[] {null, " "}) {
+            assertFailure(client.fetchNewer("java", missing), 400, "A live update cursor is required.");
+        }
+        verifyNoInteractions(ws);
+        String overlap = body(List.of("new", "old"));
+        when(response.getBody()).thenReturn("[]", body(List.of("old")), overlap, "[", overlap, "[]");
+        assertTrue(client.fetchNewer("java", "old").toCompletableFuture().join().isEmpty());
+        assertTrue(client.fetchNewer("java", "old").toCompletableFuture().join().isEmpty());
+        assertFailure(client.fetchNewer("java", "old"), 502, "Mastodon returned invalid post data.");
+        assertEquals(List.of("new"), client.fetchNewer("java", "old").toCompletableFuture().join()
+                .stream().map(Post::getId).toList());
+    }
+
+    /**
+     * Builds a synthetic timeline in the supplied order.
+     * @param ids synthetic post identifiers
+     * @return the fixture JSON
+     * @author Nabeel Ali
+     */
+    private String body(List<String> ids) {
+        return ids.stream().map(id -> STATUS.replace("\"one\"", "\"" + id + "\""))
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
     }
 
     /**

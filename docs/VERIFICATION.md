@@ -98,3 +98,18 @@ kit, `sbt -batch update test jacoco javadoc` succeeded.
 
 These results establish the starting point for live search. TA feedback from
 Delivery 1 still needs confirmation and any reported issues need regression checks.
+
+## Delivery 2 phase 2 — Initial results and newer timeline posts
+
+The client requests ten posts for a fresh search and preserves their API order.
+Given the latest delivered ID, it pages forward with Mastodon's `min_id` in
+requests of up to 40 posts. It returns the accumulated updates oldest first.
+A failed catch-up discards partial results so the caller can retry from its
+previous cursor. The five-second poll setting is for the Phase 3 worker.
+
+Three new Mockito tests exercise fresh seeds of 0, 3, 10 and 11 posts
+(the oversized response fails), a 41-post burst spanning overlapping pages,
+pending responses, invalid cursors, empty or repeated pages, and a failed
+second request followed by a successful retry. All 91 tests passed under
+`sbt -batch test jacoco javadoc`. Line, method and branch coverage were 100%,
+and Javadoc generation succeeded. Verification used simulated HTTP responses.
