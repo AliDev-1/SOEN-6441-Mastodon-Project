@@ -80,3 +80,21 @@ passed with the same full coverage counters. Copied 66 Javadoc files and 57 cove
 report files into `docs/generated/`, verified every copied file against its source,
 and checked local report/documentation file links. No missing targets were found.
 The Java implementation and tests were not changed in Phase 11 (Documentation and generated reports).
+
+## Delivery 2 phase 1 — D1 baseline and actor dependencies
+
+On December 4, 2026, the current working tree passed `sbt -batch test jacoco javadoc`
+before the dependency change. Play 3.0.12 resolved Pekko Typed 1.0.3. After adding
+an explicit Typed runtime dependency and its matching test-scoped Java actor test
+kit, `sbt -batch update test jacoco javadoc` succeeded.
+
+| Check | Result |
+| --- | --- |
+| Existing JUnit cases | 88 passed, zero failures or errors |
+| Handwritten line coverage | 286 of 286 |
+| Handwritten branch coverage | 146 of 146 |
+| Handwritten method coverage | 55 of 55 |
+| Production and test Javadoc | Generated successfully |
+
+These results establish the starting point for live search. TA feedback from
+Delivery 1 still needs confirmation and any reported issues need regression checks.

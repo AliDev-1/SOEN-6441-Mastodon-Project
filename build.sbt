@@ -3,6 +3,9 @@ import scala.sys.process.Process
 // Generate Java documentation for our production and test sources together.
 lazy val javadoc = taskKey[File]("Generate Javadoc including private methods and tests")
 
+// Match the Pekko runtime resolved by Play 3.0.12.
+lazy val pekkoVersion = "1.0.3"
+
 lazy val root = (project in file("."))
   .enablePlugins(PlayJava)
   .settings(
@@ -12,6 +15,8 @@ lazy val root = (project in file("."))
     libraryDependencies ++= Seq(
       guice,
       ws,
+      "org.apache.pekko" %% "pekko-actor-typed" % pekkoVersion,
+      "org.apache.pekko" %% "pekko-actor-testkit-typed" % pekkoVersion % Test,
       "com.github.ben-manes.caffeine" % "caffeine" % "3.2.3",
       "org.jsoup" % "jsoup" % "1.21.2",
       "junit" % "junit" % "4.13.2" % Test,
