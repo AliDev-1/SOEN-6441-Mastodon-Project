@@ -15,7 +15,11 @@ public final class SearchPage {
     private final String hashtag;
     /** Stores the requested cursor; empty means the first page. */
     private final String cursor;
-    /** Stores the posts in API order. */
+    /** Boundary used to browse posts older than this snapshot. */
+    private final String oldestId;
+    /** Snapshot from which this older page was requested. */
+    private final String parentId;
+    /** Stores the posts in display order. */
     private final List<Post> posts;
 
     /**
@@ -27,6 +31,20 @@ public final class SearchPage {
      * @author Nabeel Ali
      */
     public SearchPage(String id, String hashtag, String cursor, List<Post> posts) {
+        this(id, hashtag, cursor, posts, posts.isEmpty() ? "" : posts.getLast().getId(), "");
+    }
+
+    /** Creates an immutable revision with explicit navigation boundaries.
+     * @param id snapshot identifier
+     * @param hashtag normalized search
+     * @param cursor requested boundary
+     * @param posts posts in display order
+     * @param oldestId oldest post even when newer posts have been appended
+     * @param parentId originating snapshot for backward navigation
+     * @author Nabeel Ali */
+    public SearchPage(String id, String hashtag, String cursor, List<Post> posts, String oldestId, String parentId) {
+        this.oldestId = oldestId;
+        this.parentId = parentId;
         // Immutable values prevent callers from changing a shared result.
         this.id = Objects.requireNonNull(id, "id");
         this.hashtag = Objects.requireNonNull(hashtag, "hashtag");
@@ -63,11 +81,11 @@ public final class SearchPage {
      * @author Nabeel Ali
      */
     public String getNextCursor() {
-        // Never infer exhaustion from a short page or convert opaque IDs to numbers.
-        if (posts.isEmpty()) {
-            return "";
-        }
-        String next = posts.getLast().getId();
-        return next.equals(cursor) ? "" : next;
+        return oldestId.equals(cursor) ? "" : oldestId;
     }
+
+    /** Returns the originating snapshot for an older page.
+     * @return parent snapshot identifier, or empty for a first page
+     * @author Nabeel Ali */
+    public String getParentId() { return parentId; }
 }

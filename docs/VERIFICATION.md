@@ -147,3 +147,17 @@ Invalid input and switching hashtags were also exercised on the same connection.
 A separate headless Chrome check submitted java and music through the home form
 on localhost. Each displayed ten posts, the history showed both searches, and
 Chrome observed one WebSocket connection and zero page errors.
+
+## Delivery 2 phase 6 — Saved revisions and live analysis links
+
+Ran `sbt -batch test jacoco javadoc`. All 100 tests passed in each run.
+Measured coverage was 354/354 lines, 146/146 branches and 91/91 methods.
+Javadoc generation succeeded. LiveSocketTest received ten seed posts followed
+by two unique updates over one WebSocket, then followed the emitted URLs over
+HTTP. The original revision still showed ten posts; the later revision showed
+twelve and included the new word and post detail. Both older-page links
+returned to their respective parent revisions and shared one upstream fetch.
+A controllable-clock test verified independent expiry and empty-feed handling.
+
+Chrome opened the saved results, statistics, readability details and older
+results from a live java search on localhost. Each link returned HTTP 200.

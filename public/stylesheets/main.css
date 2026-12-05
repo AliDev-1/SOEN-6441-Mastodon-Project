@@ -175,3 +175,5 @@ a.page-button:hover { background: var(--lavender); border-color: #bbbbf4; }
 .live-active #live-panel ~ *, .live-active main > h1 + p { display: none; }
 #live-status { color: var(--purple-dark); font-weight: 650; }
 #live-history { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+#live-links:not([hidden]) { display: flex; gap: 0.75rem 1.5rem; flex-wrap: wrap; }
+#live-posts .details-link { display: inline-block; margin-inline-start: 1rem; }

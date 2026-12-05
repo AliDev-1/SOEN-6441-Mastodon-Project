@@ -140,3 +140,17 @@ links validated by the server mapper. Closing the stream stops its actors.
 Submitting another search after a disconnect opens a new session. The ordinary
 GET form remains available when JavaScript is disabled. Saved revisions and
 analysis links for incoming live batches are scheduled for D2 phase 6.
+
+## Delivery 2 phase 6 — Saved live revisions
+
+The connection bridge retains the current feed in display order. Each initial
+or appended batch publishes an immutable SearchPage in the shared cache and
+includes its saved-page, word-statistics and older-page URLs in the socket
+event. The browser updates all detail links to the displayed revision. A copied
+URL continues to identify its original revision until cache expiry or eviction.
+
+Older navigation uses the oldest post in the seed, or the first incoming post
+after an empty seed. Appending newer posts preserves that boundary. Older pages
+share the underlying hashtag/cursor fetch; each navigation entry retains its
+exact parent ID for the Previous link. Live revisions and navigation entries
+share the existing 100-entry, ten-minute cache with ordinary searches.

@@ -70,7 +70,7 @@ public class ApplicationController extends Controller {
                 return CompletableFuture.completedFuture(F.Either.Left(forbidden()));
             }
             return CompletableFuture.completedFuture(F.Either.Right(ActorFlow.actorRef(
-                    output -> LiveSocketBridge.props(output, client), system, materializer)));
+                    output -> LiveSocketBridge.props(output, client, searches), system, materializer)));
         });
     }
 

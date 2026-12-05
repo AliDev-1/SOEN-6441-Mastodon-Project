@@ -7,6 +7,10 @@
     const status = document.getElementById("live-status");
     const history = document.getElementById("live-history");
     const feed = document.getElementById("live-posts");
+    const links = document.getElementById("live-links");
+    const saved = document.getElementById("live-saved");
+    const words = document.getElementById("live-words");
+    const older = document.getElementById("live-older");
     let socket;
     let pendingTag;
     let count = 0;
@@ -30,6 +34,8 @@
         const link = appendText(card, "a", "View original post", "original-link");
         link.href = post.url; // The server mapper validates the absolute HTTP(S) URL.
         link.rel = "nofollow noreferrer";
+        const details = appendText(card, "a", "Post details and readability", "details-link");
+        details.dataset.postId = post.id;
         return card;
     }
 
@@ -39,6 +45,7 @@
             document.body.classList.add("live-active");
             document.querySelector("main > h1").textContent = "Live results for #" + event.hashtag;
             feed.replaceChildren();
+            links.hidden = true;
             count = 0;
             history.textContent = "Search history: " + event.history.map(tag => "#" + tag).join(" · ");
             status.textContent = "Connected. Loading the latest posts…";
@@ -47,6 +54,17 @@
             for (const post of event.posts) batch.append(postCard(post));
             feed.append(batch);
             count += event.posts.length;
+            // Keep actions on existing cards tied to the currently displayed revision.
+            saved.href = event.savedUrl;
+            words.href = event.wordsUrl;
+            older.href = event.olderUrl;
+            older.hidden = count === 0;
+            links.hidden = false;
+            for (const detail of feed.querySelectorAll(".details-link")) {
+                const url = new URL(event.savedUrl, location.href);
+                url.pathname += "/posts/" + encodeURIComponent(detail.dataset.postId);
+                detail.href = url.href;
+            }
             status.textContent = count ? count + " posts · Listening for updates." :
                     "No posts yet. Listening for updates.";
         } else if (event.type === "problem") {

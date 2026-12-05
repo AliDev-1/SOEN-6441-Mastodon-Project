@@ -2,6 +2,10 @@ package controllers;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Instant;
@@ -74,16 +78,23 @@ public class LiveSocketTest {
         var seed = new Post("1", "Alice", "alice", Instant.EPOCH, "en", "<script>text</script>",
                 "https://example.org/1", "public");
         var newer = new Post("2", "Bob", "bob", Instant.EPOCH, "en", "New", "https://example.org/2", "public");
-        when(api.fetchLatest("java")).thenReturn(CompletableFuture.completedFuture(List.of(seed)));
-        when(api.fetchNewer("java", "1")).thenReturn(CompletableFuture.completedFuture(List.of(seed, newer)));
-        when(api.fetchNewer("java", "2")).thenReturn(new CompletableFuture<>());
+        var seeds = new java.util.ArrayList<Post>();
+        seeds.add(seed);
+        for (int index = 1; index < 10; index++) {
+            seeds.add(new Post("older-" + index, "A", "a", Instant.EPOCH, "en", "Cat", "https://example.org", "public"));
+        }
+        var last = new Post("3", "C", "c", Instant.EPOCH, "en", "Bird", "https://example.org/3", "public");
+        when(api.fetchLatest("java")).thenReturn(CompletableFuture.completedFuture(seeds));
+        when(api.fetchNewer("java", "1")).thenReturn(CompletableFuture.completedFuture(List.of(seed, newer, last)));
+        when(api.fetchNewer("java", "3")).thenReturn(new CompletableFuture<>());
+        when(api.fetchPosts("java", "older-9")).thenReturn(CompletableFuture.completedFuture(List.of()));
         when(api.fetchLatest("music")).thenReturn(CompletableFuture.completedFuture(List.of()));
         when(api.fetchNewer("music", "0")).thenReturn(new CompletableFuture<>());
         var app = new GuiceApplicationBuilder().configure("mastodon.live.poll-interval", "100 ms")
                 .overrides(bind(MastodonClient.class).toInstance(api)).build();
         var server = new TestServer(0, app);
         server.start();
-        try (var http = HttpClient.newHttpClient()) {
+        try (var http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) {
             String host = "localhost:" + server.getRunningHttpPort().orElseThrow();
             URI uri = URI.create("ws://" + host + "/ws/search");
             var inbox = new Inbox();
@@ -99,8 +110,27 @@ public class LiveSocketTest {
                 assertEquals(seed.getContent(), initial.at("/posts/0/content").asText());
                 var pushed = inbox.next();
                 assertFalse(pushed.get("initial").asBoolean());
-                assertEquals(1, pushed.get("posts").size());
+                assertEquals(10, initial.get("posts").size());
+                assertEquals(2, pushed.get("posts").size());
                 assertEquals("2", pushed.at("/posts/0/id").asText());
+                // Follow actual links after the push; the earlier revision still has its original ten posts.
+                URI base = URI.create("http://" + host);
+                var before = get(http, base.resolve(initial.get("savedUrl").asText()));
+                var after = get(http, base.resolve(pushed.get("savedUrl").asText()));
+                assertEquals(10, before.select("article.post").size());
+                assertEquals(12, after.select("article.post").size());
+                assertEquals("Bird", after.select(".post-content").last().text());
+                var words = get(http, base.resolve(pushed.get("wordsUrl").asText()));
+                assertTrue(words.select("tbody th").eachText().contains("bird"));
+                assertFalse(get(http, base.resolve(initial.get("wordsUrl").asText()))
+                        .select("tbody th").eachText().contains("bird"));
+                var detail = get(http, base.resolve(after.select(".details-link").last().attr("href")));
+                assertEquals("Bird", detail.selectFirst(".post-content").text());
+                for (var revision : List.of(initial, pushed)) {
+                    var older = get(http, base.resolve(revision.get("olderUrl").asText()));
+                    assertEquals(revision.get("savedUrl").asText(), older.selectFirst(".previous-page").attr("href"));
+                }
+                verify(api, times(1)).fetchPosts("java", "older-9");
                 socket.sendText("#", true).join();
                 assertEquals("problem", inbox.next().get("type").asText());
                 socket.sendText("Music", true).join();
@@ -112,5 +142,17 @@ public class LiveSocketTest {
         } finally {
             server.stop();
         }
+    }
+
+    /** Loads a saved route over HTTP, following older-page redirects.
+     * @param client test HTTP client
+     * @param uri URL from the server
+     * @return parsed successful response
+     * @throws Exception if the request fails
+     * @author Nabeel Ali */
+    private Document get(HttpClient client, URI uri) throws Exception {
+        var response = client.send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        return Jsoup.parse(response.body());
     }
 }

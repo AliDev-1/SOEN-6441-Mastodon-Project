@@ -87,7 +87,7 @@ public class SearchControllerTest extends WithApplication {
         assertEquals(200, result.status());
         Document doc = Jsoup.parse(contentAsString(result));
         assertEquals("No posts found for this hashtag. Try another hashtag.", doc.getElementById("no-results").text());
-        assertEquals("0 posts on this page (up to 40).", doc.selectFirst(".result-count").text());
+        assertEquals("0 posts on this page.", doc.selectFirst(".result-count").text());
         assertTrue(doc.select("article").isEmpty());
     }
 

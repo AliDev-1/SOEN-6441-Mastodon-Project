@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import models.SearchPage;
+import models.Post;
 
 /**
  * Shares asynchronous page requests and retains bounded, expiring snapshots.
@@ -81,6 +82,19 @@ public final class SearchService {
         }
     }
 
+    /** Publishes one live revision into the same bounded cache used by saved-page routes.
+     * @param hashtag normalized tag
+     * @param posts complete displayed feed in browser order
+     * @param oldestId lower boundary for older-page navigation
+     * @return immutable revision
+     * @author Nabeel Ali */
+    public SearchPage saveLive(String hashtag, List<Post> posts, String oldestId) {
+        String id = UUID.randomUUID().toString();
+        SearchPage revision = new SearchPage(id, hashtag, "", posts, oldestId, "");
+        pages.put(List.of("live", id), CompletableFuture.completedFuture(revision));
+        return revision;
+    }
+
     /**
      * Retrieves the exact completed snapshot without fetching replacement data.
      * @param id the snapshot identifier from a result link
@@ -111,24 +125,28 @@ public final class SearchService {
                 return CompletableFuture.failedFuture(new MastodonException(400,
                         "There are no older posts to request from this page. Please search again."));
             }
-            return search(page.getHashtag(), cursor);
+            // Two live revisions can share an oldest post but have different back links.
+            List<String> key = List.of("older", id);
+            var retained = pages.getIfPresent(key);
+            if (retained != null) {
+                return retained.copy();
+            }
+            // Resolve the shared query before creating its parent-specific navigation entry.
+            return search(page.getHashtag(), cursor).thenApply(older -> pages.synchronous().get(key,
+                    ignored -> new SearchPage(UUID.randomUUID().toString(), page.getHashtag(), cursor,
+                            older.getPosts(), older.getNextCursor(), id)));
         });
     }
 
     /**
-     * Finds a still-cached predecessor using the cursor relationship, without fetching.
+     * Finds the exact originating snapshot while it remains cached.
      * @param page the displayed snapshot
      * @return the predecessor snapshot ID, or an empty string if unavailable
      * @author Nabeel Ali
      */
     public String previousPageId(SearchPage page) {
-        if (page.getCursor().isEmpty()) {
-            return "";
-        }
-        // Both pages must belong to the same hashtag in this instance's cache.
         for (SearchPage candidate : pages.synchronous().asMap().values()) {
-            if (candidate.getHashtag().equals(page.getHashtag())
-                    && candidate.getNextCursor().equals(page.getCursor())) {
+            if (candidate.getId().equals(page.getParentId())) {
                 return candidate.getId();
             }
         }

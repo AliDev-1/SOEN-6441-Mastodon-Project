@@ -138,3 +138,8 @@ and documentation.
 
 Nabeel requested “go ahead and implement phase 5”. Codex assisted with the
 socket bridge, browser event handling, route and integration tests, and notes.
+
+## Delivery 2 phase 6 — Live snapshot navigation
+
+Nabeel requested “go ahead and implement phase 6”. Codex assisted with revision
+storage, navigation links, integration and expiry tests, and documentation.

@@ -238,6 +238,25 @@ public class SearchServiceTest {
         verifyNoMoreInteractions(client);
     }
 
+    /** Each live revision expires independently, including revisions with no posts.
+     * @author Nabeel Ali */
+    @Test
+    public void liveRevisionsExpireIndependently() {
+        var displayed = new ArrayList<Post>();
+        var empty = service.saveLive("java", displayed, "");
+        clock.set(Duration.ofMinutes(1).toNanos());
+        displayed.add(post("oldest"));
+        var latest = service.saveLive("java", displayed, "oldest");
+        displayed.clear();
+        assertTrue(empty.getPosts().isEmpty());
+        assertEquals(1, latest.getPosts().size());
+        assertFailure(service.olderPage(empty.getId()), 400);
+        clock.set(Duration.ofMinutes(10).toNanos());
+        assertFailure(service.cachedPage(empty.getId()), 410);
+        assertSame(latest, service.cachedPage(latest.getId()).toCompletableFuture().join());
+        verifyNoInteractions(client);
+    }
+
     /** Creates a synthetic post with an opaque identifier.
      * @param id the post identifier
      * @return a test post

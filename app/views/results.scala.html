@@ -6,7 +6,7 @@
     @pagination(page, previousId, pageNumber, "top")
     @* Display only escaped text and validated original links from the domain model. *@
     <section aria-label="Search results" data-snapshot="@page.getId()">
-        <p class="result-count">@page.getPosts().size() posts on this page (up to 40).</p>
+        <p class="result-count">@page.getPosts().size() posts on this page.</p>
         @if(page.getPosts().isEmpty()) {
             @if(page.getCursor().isEmpty()) {
                 <p class="notice" id="no-results">No posts found for this hashtag. Try another hashtag.</p>
