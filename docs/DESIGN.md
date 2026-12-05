@@ -6,8 +6,8 @@ A session owns search history and delivered IDs for its connection. A generation
 number prevents late replies from an earlier hashtag appearing in a new feed.
 The supervisor schedules the next worker after completion, which bounds each
 search to one pending fetch. REST min_id advances through new batches and
-max_id retrieves older results. The feed orders posts by publication time, newest first. Each
-live update inserts new posts at their positions in that order. Saved revisions preserve that display order and
+max_id retrieves older results. The initial feed and each incoming batch show the newest publication first.
+Each batch appears above earlier arrivals, including posts delivered late. Saved revisions preserve that display order and
 track the oldest ID separately for historical pagination.
 
 The app shares one stateless analysis actor per task in Play's actor system.

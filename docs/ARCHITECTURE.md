@@ -156,7 +156,7 @@ sends the hashtag as a text frame. The bridge returns JSON events:
 | Event | Browser behavior |
 | --- | --- |
 | started | Show the normalized hashtag and session history and clear the previous feed. |
-| posts | Render the initial batch or insert each new post at its position in the newest-first feed. |
+| posts | Render the initial batch or place the entire update above existing cards, newest first within the batch. |
 | problem | Display the safe error and indicate when the supervisor is retrying. |
 
 Post content and author fields render as DOM text. The bridge forwards original

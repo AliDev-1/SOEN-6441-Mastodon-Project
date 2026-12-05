@@ -8,16 +8,18 @@ import org.apache.pekko.actor.typed.javadsl.Behaviors;
 import services.MastodonClient;
 import services.MastodonException;
 
-/** Supervises timeline fetches and preserves the cursor across retries. AI assistance with D2 supervision.
+/** Supervises timeline fetches and preserves the cursor across retries.
  * @author Nabeel Ali */
 final class LiveSearchSupervisor {
     /** Used by the behavior factory.
      * @author Nabeel Ali */
     private LiveSearchSupervisor() { }
 
-    /** Internal polling and completion messages. */
+    /** Internal polling and completion messages.
+     * @author Nabeel Ali */
     interface Command { }
-    /** Starts the next worker after the previous request completes. */
+    /** Starts the next worker after the previous request completes.
+     * @author Nabeel Ali */
     private enum Poll implements Command {
         /** Trigger the next fetch. */
         NOW

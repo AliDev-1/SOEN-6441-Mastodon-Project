@@ -6,6 +6,7 @@ import services.SearchService;
 import controllers.routes;
 import java.util.ArrayList;
 import java.util.List;
+import models.SearchPage;
 import org.apache.pekko.actor.AbstractActor;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.Props;
@@ -13,7 +14,7 @@ import org.apache.pekko.actor.typed.javadsl.Adapter;
 import play.libs.Json;
 import services.MastodonClient;
 
-/** Connects Play's ActorFlow to one typed session per socket. AI assistance with D2 WebSocket wiring.
+/** Connects Play's ActorFlow to one typed session per socket.
  * @author Nabeel Ali */
 public final class LiveSocketBridge extends AbstractActor {
     /** The stream actor serializes outgoing text frames in mailbox order. */
@@ -24,22 +25,22 @@ public final class LiveSocketBridge extends AbstractActor {
     /** Cache shared with HTTP navigation and analysis routes. */
     private final SearchService searches;
     /** Per-connection feed, copied by SearchPage on publication. */
-<span class="fc" id="L27">    private final List&lt;Post&gt; displayed = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L28">    private final List&lt;Post&gt; displayed = new ArrayList&lt;&gt;();</span>
     /** Current normalized search term. */
     private String hashtag;
     /** Oldest post in this feed, retained as newer batches arrive. */
-<span class="fc" id="L31">    private String oldestId = &quot;&quot;;</span>
+<span class="fc" id="L32">    private String oldestId = &quot;&quot;;</span>
 
     /** Constructs a socket bridge and its session child.
      * @param output Play's outgoing stream
      * @param client application API client
      * @param searches shared snapshot cache
      * @author Nabeel Ali */
-<span class="fc" id="L38">    private LiveSocketBridge(ActorRef output, MastodonClient client, SearchService searches) {</span>
-<span class="fc" id="L39">        this.output = output;</span>
-<span class="fc" id="L40">        this.searches = searches;</span>
-<span class="fc" id="L41">        session = Adapter.spawn(getContext(), UserSessionActor.create(client, Adapter.toTyped(getSelf())), &quot;session&quot;);</span>
-<span class="fc" id="L42">    }</span>
+<span class="fc" id="L39">    private LiveSocketBridge(ActorRef output, MastodonClient client, SearchService searches) {</span>
+<span class="fc" id="L40">        this.output = output;</span>
+<span class="fc" id="L41">        this.searches = searches;</span>
+<span class="fc" id="L42">        session = Adapter.spawn(getContext(), UserSessionActor.create(client, Adapter.toTyped(getSelf())), &quot;session&quot;);</span>
+<span class="fc" id="L43">    }</span>
 
     /** Creates fresh actors for each accepted connection.
      * @param output outgoing stream
@@ -48,16 +49,16 @@ public final class LiveSocketBridge extends AbstractActor {
      * @return actor factory
      * @author Nabeel Ali */
     public static Props props(ActorRef output, MastodonClient client, SearchService searches) {
-<span class="fc" id="L51">        return Props.create(LiveSocketBridge.class, () -&gt; new LiveSocketBridge(output, client, searches));</span>
+<span class="fc" id="L52">        return Props.create(LiveSocketBridge.class, () -&gt; new LiveSocketBridge(output, client, searches));</span>
     }
 
     /** Translates text searches and session events into the wire protocol.
      * @return message handlers
      * @author Nabeel Ali */
     @Override public Receive createReceive() {
-<span class="fc" id="L58">        return receiveBuilder()</span>
-<span class="fc" id="L59">                .match(String.class, tag -&gt; session.tell(new UserSessionActor.Search(tag)))</span>
-<span class="fc" id="L60">                .match(UserSessionActor.Started.class, event -&gt; {</span>
+<span class="fc" id="L59">        return receiveBuilder()</span>
+<span class="fc" id="L60">                .match(String.class, tag -&gt; session.tell(new UserSessionActor.Search(tag)))</span>
+<span class="fc" id="L61">                .match(UserSessionActor.Started.class, event -&gt; {</span>
                     displayed.clear();
                     oldestId = &quot;&quot;;
                     hashtag = event.hashtag();
@@ -65,36 +66,39 @@ public final class LiveSocketBridge extends AbstractActor {
                     json.set(&quot;history&quot;, Json.toJson(event.history()));
                     send(json);
                 })
-<span class="fc" id="L68">                .match(UserSessionActor.Posts.class, event -&gt; {</span>
+<span class="fc" id="L69">                .match(UserSessionActor.Posts.class, event -&gt; {</span>
                     var json = Json.newObject().put(&quot;type&quot;, &quot;posts&quot;).put(&quot;initial&quot;, event.initial());
                     // Seeds are newest first. Updates after an empty seed arrive oldest first.
                     if (displayed.isEmpty() &amp;&amp; !event.posts().isEmpty()) {
                         oldestId = (event.initial() ? event.posts().getLast() : event.posts().getFirst()).getId();
                     }
-                    displayed.addAll(event.posts());
+                    // Put the entire incoming batch above earlier arrivals, even for delayed posts.
+                    var batch = SearchPage.newestFirst(event.initial() ? event.posts() : event.posts().reversed());
+                    displayed.addAll(0, batch);
                     var revision = searches.saveLive(hashtag, displayed, oldestId);
                     json.put(&quot;savedUrl&quot;, routes.ApplicationController.cached(revision.getId(), 1).url());
                     json.put(&quot;wordsUrl&quot;, routes.ApplicationController.words(revision.getId(), 1).url());
                     json.put(&quot;olderUrl&quot;, routes.ApplicationController.older(revision.getId(), 1).url());
                     var posts = json.putArray(&quot;posts&quot;);
-                    for (Post post : event.posts()) {
+                    for (Post post : batch) {
                         posts.addObject().put(&quot;id&quot;, post.getId()).put(&quot;author&quot;, post.getAuthorName())
                                 .put(&quot;handle&quot;, post.getAuthorHandle()).put(&quot;date&quot;, post.getCreatedAt().toString())
+                                .put(&quot;publicationLabel&quot;, post.getPublicationLabel())
                                 .put(&quot;language&quot;, post.getLanguage()).put(&quot;visibility&quot;, post.getVisibility())
                                 .put(&quot;content&quot;, post.getContent()).put(&quot;url&quot;, post.getUrl());
                     }
                     send(json);
                 })
-<span class="fc" id="L88">                .match(UserSessionActor.Problem.class, event -&gt; send(Json.newObject().put(&quot;type&quot;, &quot;problem&quot;)</span>
+<span class="fc" id="L92">                .match(UserSessionActor.Problem.class, event -&gt; send(Json.newObject().put(&quot;type&quot;, &quot;problem&quot;)</span>
                         .put(&quot;message&quot;, event.message()).put(&quot;retrying&quot;, event.retrying())))
-<span class="fc" id="L90">                .build();</span>
+<span class="fc" id="L94">                .build();</span>
     }
 
     /** Emits one JSON text frame.
      * @param event serialized event fields
      * @author Nabeel Ali */
     private void send(ObjectNode event) {
-<span class="fc" id="L97">        output.tell(event.toString(), getSelf());</span>
-<span class="fc" id="L98">    }</span>
+<span class="fc" id="L101">        output.tell(event.toString(), getSelf());</span>
+<span class="fc" id="L102">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

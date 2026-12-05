@@ -8,19 +8,21 @@ import org.apache.pekko.actor.typed.javadsl.Behaviors;
 import services.MastodonClient;
 import services.MastodonException;
 
-/** Supervises timeline fetches and preserves the cursor across retries. AI assistance with D2 supervision.
+/** Supervises timeline fetches and preserves the cursor across retries.
  * @author Nabeel Ali */
 final class LiveSearchSupervisor {
     /** Used by the behavior factory.
      * @author Nabeel Ali */
     private LiveSearchSupervisor() { }
 
-    /** Internal polling and completion messages. */
+    /** Internal polling and completion messages.
+     * @author Nabeel Ali */
     interface Command { }
-    /** Starts the next worker after the previous request completes. */
-<span class="fc" id="L21">    private enum Poll implements Command {</span>
+    /** Starts the next worker after the previous request completes.
+     * @author Nabeel Ali */
+<span class="fc" id="L23">    private enum Poll implements Command {</span>
         /** Trigger the next fetch. */
-<span class="fc" id="L23">        NOW</span>
+<span class="fc" id="L25">        NOW</span>
     }
 
     /** Newest ID accepted by this search. */
@@ -38,7 +40,7 @@ final class LiveSearchSupervisor {
      * @author Nabeel Ali */
     static Behavior&lt;Command&gt; create(MastodonClient client, Duration interval, String tag,
                                     long generation, ActorRef&lt;UserSessionActor.Command&gt; session) {
-<span class="fc" id="L41">        return Behaviors.setup(context -&gt; Behaviors.withTimers(timers -&gt; {</span>
+<span class="fc" id="L43">        return Behaviors.setup(context -&gt; Behaviors.withTimers(timers -&gt; {</span>
             var state = new LiveSearchSupervisor();
             context.getSelf().tell(Poll.NOW);
             return Behaviors.receive(Command.class)

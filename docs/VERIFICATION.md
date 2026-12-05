@@ -2,16 +2,14 @@
 
 ## Delivery 2 phase 7 — Final build and package
 
-Verified release source `4edfbaa` from a fresh export of the Git tree on
-December 4, 2026. The export contained no repository metadata, prior build
-outputs or local environment file. On JDK 21, `sbt -batch clean test jacoco
-javadoc` passed. Both test runs reported 100 passing cases. The measured
-totals were 354/354 lines, 146/146 branches and 91/91 methods. Strict Javadoc
-generation succeeded, including the private helpers and test sources.
+A clean copy of the final working source passed `sbt -batch clean test jacoco javadoc`
+on JDK 21 without a local environment file or Mastodon credentials. Both test
+runs passed all 101 cases. JaCoCo measured 360/360 lines, 146/146 branches and
+94/94 methods. Strict Javadoc generation covered private members and test sources.
 
-The source ZIP includes application code, tests, configuration, build files,
-static assets, the README, the project guides and copies of the reports from
-this build. Validated the ZIP member contents against the workspace, checked local documentation links, and compared all 95 Javadoc files and 84 coverage files with the build outputs. Extracting the package into a separate directory and running `sbt -batch 'testOnly controllers.LiveSocketTest'` passed the real HTTP/WebSocket integration scenario. Moodle upload and TA attendance are team actions.
+The submission ZIP contains the working source, tests, build configuration, static
+assets, project guides and regenerated reports. Nabeel confirmed there was no D1
+feedback to address.
 
 ## Archived Delivery 1 phase 10 — Coverage and full-flow verification
 
@@ -111,8 +109,7 @@ kit, `sbt -batch update test jacoco javadoc` succeeded.
 | Handwritten method coverage | 55 of 55 |
 | Production and test Javadoc | Generated successfully |
 
-These results establish the starting point for live search. TA feedback from
-Delivery 1 still needs confirmation and any reported issues need regression checks.
+These results establish the starting point for live search. Nabeel confirmed during final verification that there was no D1 feedback to address.
 
 ## Delivery 2 phase 2 — Initial results and newer timeline posts
 

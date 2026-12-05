@@ -6,7 +6,7 @@ import services.SearchService;
 import controllers.routes;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.HashSet;
+import models.SearchPage;
 import org.apache.pekko.actor.AbstractActor;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.Props;
@@ -14,7 +14,7 @@ import org.apache.pekko.actor.typed.javadsl.Adapter;
 import play.libs.Json;
 import services.MastodonClient;
 
-/** Connects Play's ActorFlow to one typed session per socket. AI assistance with D2 WebSocket wiring.
+/** Connects Play's ActorFlow to one typed session per socket.
  * @author Nabeel Ali */
 public final class LiveSocketBridge extends AbstractActor {
     /** The stream actor serializes outgoing text frames in mailbox order. */
@@ -72,19 +72,16 @@ public final class LiveSocketBridge extends AbstractActor {
                     if (displayed.isEmpty() && !event.posts().isEmpty()) {
                         oldestId = (event.initial() ? event.posts().getLast() : event.posts().getFirst()).getId();
                     }
-                    // For equal publication times, prefer the newer timeline entry.
-                    displayed.addAll(0, event.initial() ? event.posts() : event.posts().reversed());
+                    // Put the entire incoming batch above earlier arrivals, even for delayed posts.
+                    var batch = SearchPage.newestFirst(event.initial() ? event.posts() : event.posts().reversed());
+                    displayed.addAll(0, batch);
                     var revision = searches.saveLive(hashtag, displayed, oldestId);
                     json.put("savedUrl", routes.ApplicationController.cached(revision.getId(), 1).url());
                     json.put("wordsUrl", routes.ApplicationController.words(revision.getId(), 1).url());
                     json.put("olderUrl", routes.ApplicationController.older(revision.getId(), 1).url());
                     var posts = json.putArray("posts");
-                    // Send only new cards, with their positions in the sorted snapshot.
-                    var incoming = new HashSet<>(event.posts());
-                    for (int index = 0; index < revision.getPosts().size(); index++) {
-                        Post post = revision.getPosts().get(index);
-                        if (!incoming.contains(post)) continue;
-                        posts.addObject().put("position", index).put("id", post.getId()).put("author", post.getAuthorName())
+                    for (Post post : batch) {
+                        posts.addObject().put("id", post.getId()).put("author", post.getAuthorName())
                                 .put("handle", post.getAuthorHandle()).put("date", post.getCreatedAt().toString())
                                 .put("publicationLabel", post.getPublicationLabel())
                                 .put("language", post.getLanguage()).put("visibility", post.getVisibility())

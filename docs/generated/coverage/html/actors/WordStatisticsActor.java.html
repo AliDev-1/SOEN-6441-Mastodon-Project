@@ -7,7 +7,7 @@ import org.apache.pekko.actor.typed.Behavior;
 import org.apache.pekko.actor.typed.javadsl.Behaviors;
 import services.WordStatisticsService;
 
-/** Computes word statistics for a single snapshot per message. AI assistance with D2 actor implementation.
+/** Computes word statistics for a single snapshot per message.
  * @author Nabeel Ali */
 public final class WordStatisticsActor {
     /** Provides a behavior through the factory.
@@ -16,15 +16,16 @@ public final class WordStatisticsActor {
 
     /** Requests counts for the supplied page.
      * @param page cached snapshot
-     * @param replyTo recipient of the ordered statistics */
-<span class="fc" id="L20">    public record Analyze(SearchPage page, ActorRef&lt;WordStatistics&gt; replyTo) { }</span>
+     * @param replyTo recipient of the ordered statistics
+     * @author Nabeel Ali */
+<span class="fc" id="L21">    public record Analyze(SearchPage page, ActorRef&lt;WordStatistics&gt; replyTo) { }</span>
 
     /** Delegates word counting to the D1 Streams implementation.
      * @param service local word statistics calculator
      * @return typed actor behavior
      * @author Nabeel Ali */
     public static Behavior&lt;Analyze&gt; create(WordStatisticsService service) {
-<span class="fc" id="L27">        return Behaviors.receiveMessage(request -&gt; {</span>
+<span class="fc" id="L28">        return Behaviors.receiveMessage(request -&gt; {</span>
             request.replyTo().tell(service.analyze(request.page()));
             return Behaviors.same();
         });

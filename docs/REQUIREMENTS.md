@@ -8,7 +8,7 @@ actors and WebSockets. Implementation and verification evidence follows.
 
 | Phase | Required outcome | Acceptance evidence |
 | --- | --- | --- |
-| 1. Baseline and feedback | Recheck D1 and fix issues identified in TA feedback. | Record the baseline and track each reported issue to a regression check. Feedback confirmation is pending. |
+| 1. Baseline and feedback | Recheck D1 and fix issues identified in TA feedback. | The baseline was checked. Nabeel confirmed there was no D1 feedback to address. |
 | 2. Timeline requests | Immediately request the latest ten matching posts on each new search. | Mock empty, short and full seed batches. Verify cursors and multi-batch catch-up. |
 | 3. Session and supervision | One Pekko actor per WebSocket owns the user's search history. A supervisor handles failures. | Java Typed TestKit checks independent sessions, stale responses, duplicate IDs, retry behavior and cleanup on disconnect. |
 | 4. Individual tasks | Use dedicated readability and word-statistics actors with explicit messages. | Java TestKit verifies both actors in an ActorSystem with independently calculated results. |

@@ -7,7 +7,7 @@ import org.apache.pekko.actor.typed.Behavior;
 import org.apache.pekko.actor.typed.javadsl.Behaviors;
 import services.MastodonClient;
 
-/** Executes one asynchronous fetch for its supervisor. AI assistance with D2 actor implementation.
+/** Executes one asynchronous fetch for its supervisor.
  * @author Nabeel Ali */
 final class TimelineWorker {
     /** Used by the behavior factory.
@@ -16,7 +16,8 @@ final class TimelineWorker {
 
     /** Receives the API completion in the worker mailbox.
      * @param posts returned posts on success
-     * @param failure exception on failure */
+     * @param failure exception on failure
+     * @author Nabeel Ali */
     record Result(List<Post> posts, Throwable failure) implements LiveSearchSupervisor.Command { }
 
     /** Starts a request immediately and forwards its outcome to the supervisor.

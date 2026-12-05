@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Post.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=2;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">MAWA coverage</a> &gt; <a href="index.source.html" class="el_package">models</a> &gt; <span class="el_source">Post.java</span></div><h1>Post.java</h1><pre class="source lang-java linenums">package models;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -11,6 +14,11 @@ import java.util.Objects;
  * @author Nabeel Ali
  */
 public final class Post {
+    /** Shared display format for posts across all search views. */
+<span class="fc" id="L18">    private static final DateTimeFormatter PUBLICATION_TIME = DateTimeFormatter</span>
+<span class="fc" id="L19">            .ofPattern(&quot;MMM d, uuuu 'at' h:mm a z&quot;, Locale.US)</span>
+<span class="fc" id="L20">            .withZone(ZoneId.of(&quot;America/Toronto&quot;));</span>
+
     /** Stores the opaque post identifier. */
     private final String id;
     /** Stores the author display name. */
@@ -43,17 +51,17 @@ public final class Post {
      * @author Nabeel Ali
      */
     public Post(String id, String authorName, String authorHandle, Instant createdAt,
-<span class="fc" id="L46">            String language, String content, String url, String visibility) {</span>
+<span class="fc" id="L54">            String language, String content, String url, String visibility) {</span>
         // Final fields and immutable values keep cached posts safe to share.
-<span class="fc" id="L48">        this.id = Objects.requireNonNull(id, &quot;id&quot;);</span>
-<span class="fc" id="L49">        this.authorName = Objects.requireNonNull(authorName, &quot;authorName&quot;);</span>
-<span class="fc" id="L50">        this.authorHandle = Objects.requireNonNull(authorHandle, &quot;authorHandle&quot;);</span>
-<span class="fc" id="L51">        this.createdAt = Objects.requireNonNull(createdAt, &quot;createdAt&quot;);</span>
-<span class="fc" id="L52">        this.language = Objects.requireNonNull(language, &quot;language&quot;);</span>
-<span class="fc" id="L53">        this.content = Objects.requireNonNull(content, &quot;content&quot;);</span>
-<span class="fc" id="L54">        this.url = Objects.requireNonNull(url, &quot;url&quot;);</span>
-<span class="fc" id="L55">        this.visibility = Objects.requireNonNull(visibility, &quot;visibility&quot;);</span>
-<span class="fc" id="L56">    }</span>
+<span class="fc" id="L56">        this.id = Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L57">        this.authorName = Objects.requireNonNull(authorName, &quot;authorName&quot;);</span>
+<span class="fc" id="L58">        this.authorHandle = Objects.requireNonNull(authorHandle, &quot;authorHandle&quot;);</span>
+<span class="fc" id="L59">        this.createdAt = Objects.requireNonNull(createdAt, &quot;createdAt&quot;);</span>
+<span class="fc" id="L60">        this.language = Objects.requireNonNull(language, &quot;language&quot;);</span>
+<span class="fc" id="L61">        this.content = Objects.requireNonNull(content, &quot;content&quot;);</span>
+<span class="fc" id="L62">        this.url = Objects.requireNonNull(url, &quot;url&quot;);</span>
+<span class="fc" id="L63">        this.visibility = Objects.requireNonNull(visibility, &quot;visibility&quot;);</span>
+<span class="fc" id="L64">    }</span>
 
     /**
      * Returns the opaque post identifier.
@@ -89,6 +97,15 @@ public final class Post {
      */
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Formats the publication instant in Toronto's local time.
+     * @return the date and time with its seasonal EST or EDT abbreviation
+     * @author Nabeel Ali
+     */
+    public String getPublicationLabel() {
+<span class="fc" id="L108">        return PUBLICATION_TIME.format(createdAt);</span>
     }
 
     /**

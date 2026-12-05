@@ -17,7 +17,7 @@ import org.apache.pekko.actor.typed.javadsl.AskPattern;
 import services.ReadabilityService;
 import services.WordStatisticsService;
 
-/** Connects Play requests to application-owned typed analysis actors. AI assistance with D2 wiring.
+/** Connects Play requests to application-owned typed analysis actors.
  * @author Nabeel Ali */
 @Singleton
 public final class AnalysisActors {

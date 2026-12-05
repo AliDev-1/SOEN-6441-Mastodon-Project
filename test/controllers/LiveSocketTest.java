@@ -77,7 +77,7 @@ public class LiveSocketTest {
         var api = mock(MastodonClient.class);
         var seed = new Post("1", "Alice", "alice", Instant.EPOCH, "en", "<script>text</script>",
                 "https://example.org/1", "public");
-        var newer = new Post("2", "Bob", "bob", Instant.EPOCH.minusSeconds(1), "en", "New", "https://example.org/2", "public");
+        var newer = new Post("2", "Bob", "bob", Instant.EPOCH.minusSeconds(20), "en", "New", "https://example.org/2", "public");
         var seeds = new java.util.ArrayList<Post>();
         seeds.add(seed);
         for (int index = 1; index < 10; index++) {
@@ -113,16 +113,15 @@ public class LiveSocketTest {
                 assertEquals(10, initial.get("posts").size());
                 assertEquals(2, pushed.get("posts").size());
                 assertEquals("3", pushed.at("/posts/0/id").asText());
-                assertEquals(0, pushed.at("/posts/0/position").intValue());
                 assertEquals("2", pushed.at("/posts/1/id").asText());
-                assertEquals(2, pushed.at("/posts/1/position").intValue());
                 // Follow actual links after the push; the earlier revision still has its original ten posts.
                 URI base = URI.create("http://" + host);
                 var before = get(http, base.resolve(initial.get("savedUrl").asText()));
                 var after = get(http, base.resolve(pushed.get("savedUrl").asText()));
                 assertEquals(10, before.select("article.post").size());
                 assertEquals(12, after.select("article.post").size());
-                assertEquals("Bird", after.select(".post-content").first().text());
+                assertEquals(List.of("Bird", "New", seed.getContent()),
+                        after.select(".post-content").eachText().subList(0, 3));
                 var words = get(http, base.resolve(pushed.get("wordsUrl").asText()));
                 assertTrue(words.select("tbody th").eachText().contains("bird"));
                 assertFalse(get(http, base.resolve(initial.get("wordsUrl").asText()))

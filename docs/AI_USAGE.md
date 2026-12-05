@@ -12,8 +12,7 @@ with AI assistance. Nabeel directs the project and performs commits and pushes.
 
 The assistance recorded in this conversation also includes implementation support
 for application features and tests, explanations, debugging, and documentation
-revision. Class-level disclosures describe the assistance relevant to each Java
-source.
+revision. The phase records below describe how AI was used across the project.
 
 ## Deliverable 1 phases
 

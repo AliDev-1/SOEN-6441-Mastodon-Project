@@ -50,10 +50,10 @@
             history.textContent = "Search history: " + event.history.map(tag => "#" + tag).join(" · ");
             status.textContent = "Connected. Loading the latest posts…";
         } else if (event.type === "posts") {
-            // Positions arrive in ascending order, including posts published between existing cards.
-            for (const post of event.posts) {
-                feed.insertBefore(postCard(post), feed.children.item(post.position));
-            }
+            // Insert the batch together so its newest-first order is preserved.
+            const batch = document.createDocumentFragment();
+            for (const post of event.posts) batch.append(postCard(post));
+            feed.prepend(batch);
             count += event.posts.length;
             // Keep actions on existing cards tied to the currently displayed revision.
             saved.href = event.savedUrl;

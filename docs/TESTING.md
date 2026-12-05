@@ -11,7 +11,7 @@
 | Push through the browser endpoint | LiveSocketTest uses a real local WebSocket connection and Guice's mock API. It checks origin rejection, ten initial posts, a later unsolicited batch, and saved revision URLs. |
 | Saved-page lifetime | SearchServiceTest advances the cache clock and checks independent expiry. |
 
-The full suite contains 100 executed JUnit cases. Run `sbt -batch 'testOnly controllers.LiveSocketTest'` to check the socket endpoint.
+The full suite contains 101 executed JUnit cases. Run `sbt -batch 'testOnly controllers.LiveSocketTest'` to check the socket endpoint.
 
 ## Delivery 1 test history
 

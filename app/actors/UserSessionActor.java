@@ -13,35 +13,42 @@ import services.MastodonClient;
 import services.MastodonException;
 import services.SearchInput;
 
-/** Holds one connection's search history and delivered IDs. AI assistance with D2 actor implementation.
+/** Holds one connection's search history and delivered IDs.
  * @author Nabeel Ali */
 public final class UserSessionActor {
     /** Used by the behavior factory.
      * @author Nabeel Ali */
     private UserSessionActor() { }
 
-    /** Messages accepted by the session. */
+    /** Messages accepted by the session.
+     * @author Nabeel Ali */
     public interface Command { }
     /** Starts a new search.
-     * @param hashtag browser input */
+     * @param hashtag browser input
+     * @author Nabeel Ali */
     public record Search(String hashtag) implements Command { }
-    /** Events for the connection. */
+    /** Events for the connection.
+     * @author Nabeel Ali */
     public interface Event { }
     /** Opens a fresh feed with a snapshot of this connection's history.
      * @param hashtag normalized tag
-     * @param history successful search terms in submission order */
+     * @param history successful search terms in submission order
+     * @author Nabeel Ali */
     public record Started(String hashtag, List<String> history) implements Event { }
     /** Delivers the initial results or newly appended posts.
      * @param initial whether this is the initial batch
-     * @param posts ordered posts */
+     * @param posts ordered posts
+     * @author Nabeel Ali */
     public record Posts(boolean initial, List<Post> posts) implements Event { }
     /** Reports a safe error.
      * @param message explanation
-     * @param retrying whether polling will resume */
+     * @param retrying whether polling will resume
+     * @author Nabeel Ali */
     public record Problem(String message, boolean retrying) implements Event { }
     /** Tags worker events with their originating search.
      * @param generation search sequence
-     * @param event outbound event */
+     * @param event outbound event
+     * @author Nabeel Ali */
     record Update(long generation, Event event) implements Command { }
 
     /** Normalized hashtags in submission order. */

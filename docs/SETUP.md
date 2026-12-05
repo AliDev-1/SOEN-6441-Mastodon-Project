@@ -62,7 +62,7 @@ are in `docs/generated/`; see [report instructions](GENERATED_REPORTS.md).
 
 `sbt test` checks behavior. `sbt jacoco` runs those same tests with coverage tracking;
 `sbt javadoc` generates API documentation without running tests. Running `sbt test
-jacoco javadoc` runs the tests twice. Expect 100 passing tests and 100% handwritten
+jacoco javadoc` runs the tests twice. Expect 101 passing tests and 100% handwritten
 line/method/branch coverage. Some failure tests deliberately emit exception logs;
 check the final summary for failures. Mockito may emit a Java-agent warning on JDK 21.
 

@@ -33,7 +33,7 @@ and recopy after Java or test changes; do not hand-edit generated HTML. Copy onl
 a successful build. The first command runs tests with coverage and generates
 Javadoc; it does not contact Mastodon.
 
-The verified D2 run passed 100 JUnit cases with 354/354 measured lines,
-146/146 branches and 91/91 methods covered. Actor and WebSocket code appears
+The verified D2 run passed 101 JUnit cases with 360/360 measured lines,
+146/146 branches and 94/94 methods covered. Actor and WebSocket code appears
 in the reports. Generated route and template classes are excluded from the
 coverage counters. Their behavior is exercised by HTTP and WebSocket tests.

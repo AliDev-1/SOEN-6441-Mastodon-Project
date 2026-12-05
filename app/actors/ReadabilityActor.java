@@ -11,30 +11,34 @@ import org.apache.pekko.pattern.StatusReply;
 import services.MastodonException;
 import services.ReadabilityService;
 
-/** Calculates readability from the requested snapshot. AI assistance with D2 actor implementation.
+/** Calculates readability from the requested snapshot.
  * @author Nabeel Ali */
 public final class ReadabilityActor {
     /** Provides a behavior through the factory.
      * @author Nabeel Ali */
     private ReadabilityActor() { }
 
-    /** Requests accepted by the readability actor. */
+    /** Requests accepted by the readability actor.
+     * @author Nabeel Ali */
     public interface Command { }
 
     /** Requests scores indexed by post ID.
      * @param page cached snapshot
-     * @param replyTo recipient of the scores */
+     * @param replyTo recipient of the scores
+     * @author Nabeel Ali */
     public record Overview(SearchPage page, ActorRef<Map<String, Readability>> replyTo) implements Command { }
 
     /** Requests one post and its score.
      * @param page cached snapshot
      * @param postId selected post ID
-     * @param replyTo recipient of the result or lookup failure */
+     * @param replyTo recipient of the result or lookup failure
+     * @author Nabeel Ali */
     public record Detail(SearchPage page, String postId, ActorRef<StatusReply<ScoredPost>> replyTo) implements Command { }
 
     /** Holds the selected post with its calculated score.
      * @param post cached post
-     * @param score calculated score */
+     * @param score calculated score
+     * @author Nabeel Ali */
     public record ScoredPost(Post post, Readability score) { }
 
     /** Reuses the D1 calculator for both views.

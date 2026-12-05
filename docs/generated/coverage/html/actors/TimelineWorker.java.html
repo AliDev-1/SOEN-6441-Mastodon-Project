@@ -7,7 +7,7 @@ import org.apache.pekko.actor.typed.Behavior;
 import org.apache.pekko.actor.typed.javadsl.Behaviors;
 import services.MastodonClient;
 
-/** Executes one asynchronous fetch for its supervisor. AI assistance with D2 actor implementation.
+/** Executes one asynchronous fetch for its supervisor.
  * @author Nabeel Ali */
 final class TimelineWorker {
     /** Used by the behavior factory.
@@ -16,8 +16,9 @@ final class TimelineWorker {
 
     /** Receives the API completion in the worker mailbox.
      * @param posts returned posts on success
-     * @param failure exception on failure */
-<span class="fc" id="L20">    record Result(List&lt;Post&gt; posts, Throwable failure) implements LiveSearchSupervisor.Command { }</span>
+     * @param failure exception on failure
+     * @author Nabeel Ali */
+<span class="fc" id="L21">    record Result(List&lt;Post&gt; posts, Throwable failure) implements LiveSearchSupervisor.Command { }</span>
 
     /** Starts a request immediately and forwards its outcome to the supervisor.
      * @param client API client
@@ -28,7 +29,7 @@ final class TimelineWorker {
      * @author Nabeel Ali */
     static Behavior&lt;Result&gt; create(MastodonClient client, String tag, String cursor,
                                    ActorRef&lt;LiveSearchSupervisor.Command&gt; parent) {
-<span class="fc" id="L31">        return Behaviors.setup(context -&gt; {</span>
+<span class="fc" id="L32">        return Behaviors.setup(context -&gt; {</span>
             var request = cursor == null ? client.fetchLatest(tag) : client.fetchNewer(tag, cursor);
             context.pipeToSelf(request, Result::new);
             return Behaviors.receiveMessage(result -&gt; {

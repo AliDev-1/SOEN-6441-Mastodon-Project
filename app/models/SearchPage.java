@@ -32,7 +32,7 @@ public final class SearchPage {
      * @author Nabeel Ali
      */
     public SearchPage(String id, String hashtag, String cursor, List<Post> posts) {
-        this(id, hashtag, cursor, posts, posts.isEmpty() ? "" : posts.getLast().getId(), "");
+        this(id, hashtag, cursor, newestFirst(posts), posts.isEmpty() ? "" : posts.getLast().getId(), "");
     }
 
     /** Creates an immutable revision with explicit navigation boundaries.
@@ -50,7 +50,15 @@ public final class SearchPage {
         this.id = Objects.requireNonNull(id, "id");
         this.hashtag = Objects.requireNonNull(hashtag, "hashtag");
         this.cursor = Objects.requireNonNull(cursor, "cursor");
-        this.posts = List.copyOf(posts).stream()
+        this.posts = List.copyOf(posts);
+    }
+
+    /** Orders one incoming batch by publication time.
+     * @param posts posts from the timeline
+     * @return posts ordered newest first
+     * @author Nabeel Ali */
+    public static List<Post> newestFirst(List<Post> posts) {
+        return posts.stream()
                 .sorted(Comparator.comparing(Post::getCreatedAt).reversed()).toList();
     }
 
