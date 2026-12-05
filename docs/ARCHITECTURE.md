@@ -121,3 +121,22 @@ and the actor can answer the next request. The statistics view requests counts
 for the supplied snapshot. Both actors reuse their D1 calculators, including
 the Java Streams word-counting pipeline. A five-second ask timeout bounds the
 controller's wait for a local actor reply.
+
+## Delivery 2 phase 5 — Live browser search
+
+Submitting the hashtag form opens a same-origin text WebSocket at
+`/ws/search`. Further searches reuse that connection. Play's ActorFlow
+creates a bridge and typed session for each accepted socket. The browser
+sends the hashtag as a text frame. The bridge returns JSON events:
+
+| Event | Browser behavior |
+| --- | --- |
+| started | Show the normalized hashtag and session history and clear the previous feed. |
+| posts | Render the initial batch or append the worker's ordered, deduplicated updates. |
+| problem | Display the safe error and indicate when the supervisor is retrying. |
+
+Post content and author fields render as DOM text. The bridge forwards original
+links validated by the server mapper. Closing the stream stops its actors.
+Submitting another search after a disconnect opens a new session. The ordinary
+GET form remains available when JavaScript is disabled. Saved revisions and
+analysis links for incoming live batches are scheduled for D2 phase 6.

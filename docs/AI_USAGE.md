@@ -133,3 +133,8 @@ of the typed actors, retry metadata, Java TestKit tests and verification notes.
 Nabeel requested “go ahead and implement phase 4”. Codex assisted with the
 typed request and reply messages, Play controller integration, actor tests,
 and documentation.
+
+## Delivery 2 phase 5 — Browser push
+
+Nabeel requested “go ahead and implement phase 5”. Codex assisted with the
+socket bridge, browser event handling, route and integration tests, and notes.

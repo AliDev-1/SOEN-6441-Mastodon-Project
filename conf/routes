@@ -1,5 +1,6 @@
 # The single application controller serves the home, search, and cached result pages.
 GET     /                       controllers.ApplicationController.index()
+GET     /ws/search              controllers.ApplicationController.liveSearch()
 GET     /search                 controllers.ApplicationController.search(hashtag: String ?= "")
 
 GET     /results/:id/words       controllers.ApplicationController.words(id: String, pageNumber: Int ?= 1)

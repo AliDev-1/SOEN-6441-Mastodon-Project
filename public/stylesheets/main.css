@@ -170,3 +170,8 @@ a.page-button:hover { background: var(--lavender); border-color: #bbbbf4; }
     .statistics-totals > div { padding: 16px; }
     .statistics-totals dd { font-size: 2rem; }
 }
+
+/* Live events replace the previous page content after a search is accepted. */
+.live-active #live-panel ~ *, .live-active main > h1 + p { display: none; }
+#live-status { color: var(--purple-dark); font-weight: 650; }
+#live-history { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }

@@ -3,6 +3,13 @@ package controllers;
 import jakarta.inject.Inject;
 import services.SearchService;
 import actors.AnalysisActors;
+import actors.LiveSocketBridge;
+import services.MastodonClient;
+import org.apache.pekko.actor.ActorSystem;
+import org.apache.pekko.stream.Materializer;
+import play.libs.F;
+import play.libs.streams.ActorFlow;
+import play.mvc.WebSocket;
 import models.SearchPage;
 import services.MastodonException;
 import java.util.concurrent.CompletionException;
@@ -21,6 +28,13 @@ import play.mvc.Result;
  */
 public class ApplicationController extends Controller {
 
+    /** Play's lifecycle-managed actor system and stream materializer support socket flows. */
+    private final ActorSystem system;
+    /** Materializes a fresh stream for each socket. */
+    private final Materializer materializer;
+    /** Supplies the session workers with the configured API transport. */
+    private final MastodonClient client;
+
     /** Coordinates validated, cached searches. */
     private final SearchService searches;
     /** Sends analysis requests to the dedicated task actors. */
@@ -31,12 +45,33 @@ public class ApplicationController extends Controller {
      *
      * @param searches the asynchronous search service
      * @param analysis the asynchronous analysis actors
+     * @param system Play actor system
+     * @param materializer Play stream materializer
+     * @param client upstream API client
      * @author Nabeel Ali
      */
     @Inject
-    public ApplicationController(SearchService searches, AnalysisActors analysis) {
+    public ApplicationController(SearchService searches, AnalysisActors analysis, ActorSystem system,
+                                 Materializer materializer, MastodonClient client) {
+        this.system = system;
+        this.materializer = materializer;
+        this.client = client;
         this.searches = searches;
         this.analysis = analysis;
+    }
+
+    /** Accepts same-origin browser sockets. Play's host filter checks the request host.
+     * @return live hashtag search WebSocket
+     * @author Nabeel Ali */
+    public WebSocket liveSearch() {
+        return WebSocket.Text.acceptOrResult(request -> {
+            String origin = (request.secure() ? "https://" : "http://") + request.host();
+            if (!request.getHeaders().get("Origin").filter(origin::equalsIgnoreCase).isPresent()) {
+                return CompletableFuture.completedFuture(F.Either.Left(forbidden()));
+            }
+            return CompletableFuture.completedFuture(F.Either.Right(ActorFlow.actorRef(
+                    output -> LiveSocketBridge.props(output, client), system, materializer)));
+        });
     }
 
     /**

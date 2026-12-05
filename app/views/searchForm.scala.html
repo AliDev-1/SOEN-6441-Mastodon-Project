@@ -1,6 +1,6 @@
 @(hashtag: String)
 @* GET keeps searches bookmarkable; Twirl escapes the submitted value. *@
-<form action="@routes.ApplicationController.search()" method="get" role="search">
+<form action="@routes.ApplicationController.search()" method="get" role="search" data-live-url="@routes.ApplicationController.liveSearch().url">
     <label for="hashtag">Hashtag</label>
     <p id="hashtag-help">Enter a hashtag without #, for example java. Use up to 100 letters, numbers, or underscores, including at least one letter.</p>
     <div class="search-controls">
@@ -8,3 +8,9 @@
         <button type="submit">Search posts</button>
     </div>
 </form>
+
+<div id="live-panel" hidden>
+    <p id="live-status" role="status" aria-live="polite"></p>
+    <p id="live-history"></p>
+    <div id="live-posts" aria-label="Live posts"></div>
+</div>

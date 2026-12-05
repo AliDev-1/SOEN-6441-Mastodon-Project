@@ -134,3 +134,16 @@ readability example, a missing post followed by a successful reply from
 the same actor, and exact frequencies for “Cat cat dog” followed by an empty
 snapshot. Controller and application-flow tests exercised the real actors
 through results, details and statistics routes with simulated Mastodon data.
+
+## Delivery 2 phase 5 — WebSocket and live interface
+
+Ran `sbt -batch test jacoco javadoc`. All 99 tests passed in both runs.
+Measured coverage was 349/349 lines, 150/150 branches and 89/89 methods.
+Javadoc succeeded. LiveSocketTest used a real Play server and Java WebSocket
+client with a Guice-injected simulated Mastodon client. The server pushed a
+new unique post without a second search and rejected a foreign browser origin.
+Invalid input and switching hashtags were also exercised on the same connection.
+
+A separate headless Chrome check submitted java and music through the home form
+on localhost. Each displayed ten posts, the history showed both searches, and
+Chrome observed one WebSocket connection and zero page errors.

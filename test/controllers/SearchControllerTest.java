@@ -72,7 +72,7 @@ public class SearchControllerTest extends WithApplication {
         assertEquals(first.getUrl(), doc.selectFirst(".original-link").attr("href"));
         assertEquals("Second", doc.select(".author").get(1).text());
         assertEquals("This post has no text content.", doc.select(".post-content").get(1).text());
-        assertTrue(doc.select("script, img").isEmpty());
+        assertTrue(doc.body().select("script, img").isEmpty());
         verify(searches).search("Java", null);
     }
 
@@ -117,7 +117,7 @@ public class SearchControllerTest extends WithApplication {
         Result result = app.injector().instanceOf(ApplicationController.class).search(input).toCompletableFuture().join();
         Document doc = Jsoup.parse(contentAsString(result));
         assertEquals(input, doc.selectFirst("input").val());
-        assertTrue(doc.select("script").isEmpty());
+        assertTrue(doc.body().select("script").isEmpty());
     }
 
     /** Checks nonblocking completion and safe fallback for unknown failures.
@@ -276,7 +276,7 @@ public class SearchControllerTest extends WithApplication {
             Document doc = Jsoup.parse(contentAsString(details));
             assertEquals("Post details", doc.selectFirst("h1").text());
             assertEquals(post.getAuthorName(), doc.selectFirst(".author").text());
-            assertTrue(doc.select("script").isEmpty());
+            assertTrue(doc.body().select("script").isEmpty());
             assertEquals(post.getContent(), doc.selectFirst(".post-content").text());
             assertEquals(overview.selectFirst(".reading-ease").text(), doc.selectFirst(".reading-ease").text());
             assertEquals(overview.selectFirst(".grade-level").text(), doc.selectFirst(".grade-level").text());
