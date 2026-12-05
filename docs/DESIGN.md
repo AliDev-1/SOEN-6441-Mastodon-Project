@@ -1,5 +1,23 @@
 # Application design
 
+## Delivery 2 design decisions
+
+A session owns search history and delivered IDs for its connection. A generation
+number prevents late replies from an earlier hashtag appearing in a new feed.
+The supervisor schedules the next worker after completion, which bounds each
+search to one pending fetch. REST min_id advances through new batches and
+max_id retrieves older results. The feed orders posts by publication time, newest first. Each
+live update inserts new posts at their positions in that order. Saved revisions preserve that display order and
+track the oldest ID separately for historical pagination.
+
+The app shares one stateless analysis actor per task in Play's actor system.
+Local calculation services receive immutable posts. Analysis can therefore use
+a specific revision even when the browser has received more posts. Each publish
+copies the displayed list. A long-running active search can grow in memory;
+the 100-entry cache bound limits revision count, not the size of one revision.
+
+## Delivery 1 foundation
+
 MAWA separates browser actions, data retrieval, and post analysis. The current
 implementation includes post representation, JSON conversion, and an asynchronous
 REST client, input validation, a shared cache, numbered pagination, readability, and word statistics.
@@ -147,7 +165,7 @@ make the basic interface usable with keyboard navigation and narrow screens.
 
 ## Cursor pagination and cached navigation
 
-`SearchPage.getNextCursor()` returns the last post ID without numeric conversion.
+`SearchPage.getNextCursor()` returns the stored oldest post ID. For an ordinary REST page this is the last post in API order.
 An empty page or an ID equal to the requested cursor returns an empty cursor,
 preventing a nonadvancing link. A page with fewer than 40 posts is not assumed to
 be the last page. `SearchService.olderPage(id)` first requires the source snapshot
@@ -162,13 +180,7 @@ an empty/nonadvancing source returns 400. Upstream failures use the existing saf
 error UI. Cursor values are derived on the server rather than accepted from a
 pagination link, and no upstream Link URL is followed.
 
-The service finds a predecessor among completed, unexpired pages with the same
-hashtag whose final post ID matches the current page's requested cursor. This
-supports successive backward navigation without storing a separate history or
-changing shared snapshots. The predecessor link disappears when that page is no
-longer retained; a link that expires after rendering returns 410. Matching by cursor
-can select a newer retained predecessor if the original query was refreshed; the
-chosen link always identifies its exact snapshot. The **First page** link runs the
+An older-page navigation entry stores its originating snapshot ID. The Previous link resolves this exact parent while it is retained. Two revisions can share an older fetch and still have distinct return links. The **First page** link runs the
 initial search, reusing its cache entry when available. Page numbers are carried as navigation context in the `pageNumber` query parameter,
 starting at 1, incrementing for older results, and decrementing for previous links.
 They describe the browsing sequence rather than a global position in the changing
@@ -273,15 +285,8 @@ additional Mastodon request.
 
 For example, posts `Banana apple APPLE the` and `banana cherry the apple` produce
 8 total occurrences and 4 unique words: `apple:3`, `banana:2`, `the:2`, `cherry:1`.
-The analysis is intentionally limited to the current page (at most 40 posts);
+A historical API page contains up to 40 posts. A live revision can contain more;
 fetching every matching post is neither necessary nor performed.
 
-## Final phase and delivery status
 
-Phase 10 (Coverage and full-flow verification) is recorded in
-[VERIFICATION.md](VERIFICATION.md). Phase 11 (Documentation and generated reports)
-is the final project phase and provides the architecture diagram and generated reports.
-Outstanding clean-checkout, package inspection, and external submission/demo checks
-remain tracked in [REQUIREMENTS.md](REQUIREMENTS.md). They are delivery checks,
-not a separate implementation phase. Automated tests do not establish completion
-of those external deliverables.
+See [verification](VERIFICATION.md) for the Delivery 2 build and package checks.

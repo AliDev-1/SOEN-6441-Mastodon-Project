@@ -6,6 +6,7 @@ import services.SearchService;
 import controllers.routes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import org.apache.pekko.actor.AbstractActor;
 import org.apache.pekko.actor.ActorRef;
 import org.apache.pekko.actor.Props;
@@ -71,15 +72,21 @@ public final class LiveSocketBridge extends AbstractActor {
                     if (displayed.isEmpty() && !event.posts().isEmpty()) {
                         oldestId = (event.initial() ? event.posts().getLast() : event.posts().getFirst()).getId();
                     }
-                    displayed.addAll(event.posts());
+                    // For equal publication times, prefer the newer timeline entry.
+                    displayed.addAll(0, event.initial() ? event.posts() : event.posts().reversed());
                     var revision = searches.saveLive(hashtag, displayed, oldestId);
                     json.put("savedUrl", routes.ApplicationController.cached(revision.getId(), 1).url());
                     json.put("wordsUrl", routes.ApplicationController.words(revision.getId(), 1).url());
                     json.put("olderUrl", routes.ApplicationController.older(revision.getId(), 1).url());
                     var posts = json.putArray("posts");
-                    for (Post post : event.posts()) {
-                        posts.addObject().put("id", post.getId()).put("author", post.getAuthorName())
+                    // Send only new cards, with their positions in the sorted snapshot.
+                    var incoming = new HashSet<>(event.posts());
+                    for (int index = 0; index < revision.getPosts().size(); index++) {
+                        Post post = revision.getPosts().get(index);
+                        if (!incoming.contains(post)) continue;
+                        posts.addObject().put("position", index).put("id", post.getId()).put("author", post.getAuthorName())
                                 .put("handle", post.getAuthorHandle()).put("date", post.getCreatedAt().toString())
+                                .put("publicationLabel", post.getPublicationLabel())
                                 .put("language", post.getLanguage()).put("visibility", post.getVisibility())
                                 .put("content", post.getContent()).put("url", post.getUrl());
                     }

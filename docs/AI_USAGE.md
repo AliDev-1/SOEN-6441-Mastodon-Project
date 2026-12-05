@@ -15,9 +15,9 @@ for application features and tests, explanations, debugging, and documentation
 revision. Class-level disclosures describe the assistance relevant to each Java
 source.
 
-## What each phase means
+## Deliverable 1 phases
 
-The project has eleven phases. Phase 11 (Documentation) is the final phase.
+Deliverable 1 has eleven phases. Phase 11 (Documentation) is the final phase.
 
 | Phase | Work covered |
 | --- | --- |
@@ -33,7 +33,7 @@ The project has eleven phases. Phase 11 (Documentation) is the final phase.
 | 10 — Verification | Full-flow tests, coverage audit, failure/retry/expiry checks |
 | 11 — Documentation | Updated documentation, architecture diagram, packaged generated reports |
 
-## Prompt record
+## Deliverable 1 prompt record
 
 ### 1. Requirements and setup
 
@@ -123,23 +123,54 @@ The project has eleven phases. Phase 11 (Documentation) is the final phase.
 4. Review my Javadoc comments for clarity and completeness.
 5. How do I package the generated Javadoc and coverage reports?
 
-## Delivery 2 phase 3 — Live session actors
+## Deliverable 2 prompt record
 
-Nabeel requested “go ahead and implement phase 3”. Codex assisted with implementation
-of the typed actors, retry metadata, Java TestKit tests and verification notes.
 
-## Delivery 2 phase 4 — Individual analysis actors
+### 1. Baseline and actor test setup
 
-Nabeel requested “go ahead and implement phase 4”. Codex assisted with the
-typed request and reply messages, Play controller integration, actor tests,
-and documentation.
+1. Which Deliverable 1 tests should I run before changing the search flow?
+2. Where can I check which Pekko version Play uses?
+3. How do I add the matching Pekko Typed test kit to the sbt build?
+4. How can I tell whether a test was already failing before we added actors?
 
-## Delivery 2 phase 5 — Browser push
+### 2. Mastodon timeline client
 
-Nabeel requested “go ahead and implement phase 5”. Codex assisted with the
-socket bridge, browser event handling, route and integration tests, and notes.
+1. How should the first hashtag request retrieve the ten latest posts?
+2. Which post ID should I pass as min_id when checking for newer posts?
+3. How do we catch up if there are more new posts than fit in one response?
+4. How can I test two overlapping batches and check that each new post appears once?
 
-## Delivery 2 phase 6 — Live snapshot navigation
+### 3. Live session actors and supervision
 
-Nabeel requested “go ahead and implement phase 6”. Codex assisted with revision
-storage, navigation links, integration and expiry tests, and documentation.
+1. Which actor owns my hashtag history, and when is it cleared?
+2. What happens if a response for the previous hashtag arrives after I switch searches?
+3. How should the worker handle a rate limit, and which errors should stop polling?
+4. How can I test a retry without waiting for a real timer?
+
+### 4. Readability and word statistics actors
+
+1. What information does the readability actor need to analyse one saved post?
+2. How can the word statistics actor reuse the Java Streams calculation from Deliverable 1?
+3. How does the controller get an actor’s reply without blocking the request thread?
+4. How can I test that two saved searches get independent word counts?
+
+### 5. WebSocket and browser updates
+
+1. How does a hashtag typed in the browser reach the session actor?
+2. How does the browser tell an initial set of results from a later batch?
+3. Where should we check the WebSocket origin before accepting a connection?
+4. How can a test prove the server pushed new posts without a second search?
+
+### 6. Saved revisions and navigation
+
+1. How do we save updated results while keeping the previous page available?
+2. Which revision should a post details link open if the live feed has changed?
+3. How does the older-posts link find the next page for the revision I’m viewing?
+4. How can I test that one cached revision expires while a newer one is still available?
+
+### 7. Final verification and submission preparation
+
+1. How can I verify the project builds from a clean checkout without my local access token?
+2. Where do I check line, branch, and method coverage in the final JaCoCo report?
+3. How can I confirm the packaged Javadoc and coverage reports match the final build?
+4. Which files belong in the submission ZIP, and how can I test the extracted copy?

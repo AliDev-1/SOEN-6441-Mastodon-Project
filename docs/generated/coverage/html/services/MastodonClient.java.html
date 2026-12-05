@@ -7,6 +7,7 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeoutException;
@@ -21,7 +22,7 @@ import play.libs.ws.WSResponse;
  * Retrieves one bounded Mastodon timeline page using non-blocking Play WS calls.
  *
  * &lt;p&gt;AI assistance: implementation support for Phase 4 asynchronous requests,
- * external configuration, and controlled failures.&lt;/p&gt;
+ * external configuration, controlled failures, and D2 live timeline pagination.&lt;/p&gt;
  * @author Nabeel Ali
  */
 @Singleton
@@ -43,13 +44,13 @@ public final class MastodonClient {
      * @author Nabeel Ali
      */
     @Inject
-<span class="fc" id="L46">    public MastodonClient(WSClient ws, Config config, MastodonPostMapper mapper) {</span>
-<span class="fc" id="L47">        this.ws = ws;</span>
-<span class="fc" id="L48">        this.mapper = mapper;</span>
+<span class="fc" id="L47">    public MastodonClient(WSClient ws, Config config, MastodonPostMapper mapper) {</span>
+<span class="fc" id="L48">        this.ws = ws;</span>
+<span class="fc" id="L49">        this.mapper = mapper;</span>
         // Missing credentials must not prevent the home page from starting.
-<span class="fc" id="L50">        instance = setting(config, &quot;mastodon.instance&quot;);</span>
-<span class="fc" id="L51">        token = setting(config, &quot;mastodon.accessToken&quot;);</span>
-<span class="fc" id="L52">    }</span>
+<span class="fc" id="L51">        instance = setting(config, &quot;mastodon.instance&quot;);</span>
+<span class="fc" id="L52">        token = setting(config, &quot;mastodon.accessToken&quot;);</span>
+<span class="fc" id="L53">    }</span>
 
     /**
      * Fetches at most 40 posts without waiting for the network response.
@@ -61,28 +62,97 @@ public final class MastodonClient {
      * @author Nabeel Ali
      */
     public CompletionStage&lt;List&lt;Post&gt;&gt; fetchPosts(String hashtag, String maxId) {
+<span class="fc" id="L65">        return requestPage(hashtag, &quot;max_id&quot;, maxId, 40);</span>
+    }
+
+    /**
+     * Loads the initial live results in Mastodon's newest-first order.
+     * @param hashtag the validated hashtag
+     * @return up to ten current posts
+     * @author Nabeel Ali
+     */
+    public CompletionStage&lt;List&lt;Post&gt;&gt; fetchLatest(String hashtag) {
+<span class="fc" id="L75">        return requestPage(hashtag, &quot;min_id&quot;, null, 10);</span>
+    }
+
+    /**
+     * Collects updates after a known post in append order, oldest first.
+     * Each invocation owns its partial results, so a failure can be retried
+     * from the caller's original cursor.
+     * @param hashtag the validated hashtag
+     * @param newestId the opaque ID last delivered to the caller
+     * @return the complete ordered batch
+     * @author Nabeel Ali
+     */
+    public CompletionStage&lt;List&lt;Post&gt;&gt; fetchNewer(String hashtag, String newestId) {
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (newestId == null || newestId.isBlank()) {</span>
+<span class="fc" id="L89">            return CompletableFuture.failedFuture(new MastodonException(400, &quot;A live update cursor is required.&quot;));</span>
+        }
+<span class="fc" id="L91">        return collectNewer(hashtag, newestId, newestId, new LinkedHashMap&lt;&gt;());</span>
+    }
+
+    /**
+     * Walks forward one asynchronous request at a time until the server has no more updates.
+     * @param hashtag the validated hashtag
+     * @param initialId the already delivered boundary
+     * @param cursor the current page boundary
+     * @param updates posts accumulated in append order
+     * @return the complete batch
+     * @author Nabeel Ali
+     */
+    private CompletionStage&lt;List&lt;Post&gt;&gt; collectNewer(String hashtag, String initialId, String cursor,
+                                                      LinkedHashMap&lt;String, Post&gt; updates) {
+<span class="fc" id="L105">        return requestPage(hashtag, &quot;min_id&quot;, cursor, 40).thenCompose(page -&gt; {</span>
+            // An empty or repeated page ends the scan, including on overlapping responses.
+            if (page.isEmpty()) {
+                return CompletableFuture.completedFuture(List.copyOf(updates.values()));
+            }
+            String next = page.getFirst().getId();
+            if (next.equals(initialId) || updates.containsKey(next)) {
+                return CompletableFuture.completedFuture(List.copyOf(updates.values()));
+            }
+            // Each page arrives newest first. Append its unseen posts in reverse order.
+            for (Post post : page.reversed()) {
+                if (!post.getId().equals(initialId)) {
+                    updates.putIfAbsent(post.getId(), post);
+                }
+            }
+            return collectNewer(hashtag, initialId, next, updates);
+        });
+    }
+
+    /**
+     * Builds a bounded timeline request with an optional pagination boundary.
+     * @param hashtag the search term
+     * @param direction the Mastodon cursor parameter
+     * @param cursor the optional boundary
+     * @param limit maximum accepted posts
+     * @return a validated response page
+     * @author Nabeel Ali
+     */
+    private CompletionStage&lt;List&lt;Post&gt;&gt; requestPage(String hashtag, String direction, String cursor, int limit) {
         try {
-<span class="fc bfc" id="L65" title="All 4 branches covered.">            if (hashtag == null || hashtag.isBlank()) {</span>
-<span class="fc" id="L66">                throw new MastodonException(400, &quot;Enter a hashtag before searching.&quot;);</span>
+<span class="fc bfc" id="L135" title="All 4 branches covered.">            if (hashtag == null || hashtag.isBlank()) {</span>
+<span class="fc" id="L136">                throw new MastodonException(400, &quot;Enter a hashtag before searching.&quot;);</span>
             }
             // Encode the path segment; user input cannot alter the API endpoint.
-<span class="fc" id="L69">            String tag = URLEncoder.encode(hashtag, StandardCharsets.UTF_8).replace(&quot;+&quot;, &quot;%20&quot;);</span>
-<span class="fc" id="L70">            WSRequest request = ws.url(origin() + &quot;/api/v1/timelines/tag/&quot; + tag)</span>
-<span class="fc" id="L71">                    .addHeader(&quot;Authorization&quot;, &quot;Bearer &quot; + token)</span>
-<span class="fc" id="L72">                    .addHeader(&quot;Accept&quot;, &quot;application/json&quot;)</span>
-<span class="fc" id="L73">                    .addQueryParameter(&quot;limit&quot;, &quot;40&quot;)</span>
-<span class="fc" id="L74">                    .setRequestTimeout(Duration.ofSeconds(10))</span>
-<span class="fc" id="L75">                    .setFollowRedirects(false);</span>
-<span class="fc bfc" id="L76" title="All 4 branches covered.">            if (maxId != null &amp;&amp; !maxId.isBlank()) {</span>
-<span class="fc" id="L77">                request = request.addQueryParameter(&quot;max_id&quot;, maxId);</span>
+<span class="fc" id="L139">            String tag = URLEncoder.encode(hashtag, StandardCharsets.UTF_8).replace(&quot;+&quot;, &quot;%20&quot;);</span>
+<span class="fc" id="L140">            WSRequest request = ws.url(origin() + &quot;/api/v1/timelines/tag/&quot; + tag)</span>
+<span class="fc" id="L141">                    .addHeader(&quot;Authorization&quot;, &quot;Bearer &quot; + token)</span>
+<span class="fc" id="L142">                    .addHeader(&quot;Accept&quot;, &quot;application/json&quot;)</span>
+<span class="fc" id="L143">                    .addQueryParameter(&quot;limit&quot;, Integer.toString(limit))</span>
+<span class="fc" id="L144">                    .setRequestTimeout(Duration.ofSeconds(10))</span>
+<span class="fc" id="L145">                    .setFollowRedirects(false);</span>
+<span class="fc bfc" id="L146" title="All 4 branches covered.">            if (cursor != null &amp;&amp; !cursor.isBlank()) {</span>
+<span class="fc" id="L147">                request = request.addQueryParameter(direction, cursor);</span>
             }
             // Redirects are disabled so credentials stay on the configured origin.
-<span class="fc" id="L80">            return request.get().thenApply(this::readResponse).exceptionally(failure -&gt; {</span>
+<span class="fc" id="L150">            return request.get().thenApply(response -&gt; readResponse(response, limit)).exceptionally(failure -&gt; {</span>
                 throw safeFailure(failure);
             });
-<span class="fc" id="L83">        } catch (RuntimeException failure) {</span>
+<span class="fc" id="L153">        } catch (RuntimeException failure) {</span>
             // Even a synchronous setup failure follows the asynchronous contract.
-<span class="fc" id="L85">            return CompletableFuture.failedFuture(safeFailure(failure));</span>
+<span class="fc" id="L155">            return CompletableFuture.failedFuture(safeFailure(failure));</span>
         }
     }
 
@@ -94,7 +164,7 @@ public final class MastodonClient {
      * @author Nabeel Ali
      */
     private String setting(Config config, String key) {
-<span class="fc bfc" id="L97" title="All 2 branches covered.">        return config.hasPath(key) ? config.getString(key).strip() : &quot;&quot;;</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        return config.hasPath(key) ? config.getString(key).strip() : &quot;&quot;;</span>
     }
 
     /**
@@ -104,51 +174,72 @@ public final class MastodonClient {
      */
     private String origin() {
         try {
-<span class="fc" id="L107">            URI uri = URI.create(instance);</span>
-<span class="fc bfc" id="L108" title="All 4 branches covered.">            if (token.isEmpty() || !&quot;https&quot;.equalsIgnoreCase(uri.getScheme())</span>
-<span class="fc bfc" id="L109" title="All 4 branches covered.">                    || uri.getHost() == null || uri.getRawUserInfo() != null</span>
-<span class="fc bfc" id="L110" title="All 4 branches covered.">                    || uri.getRawQuery() != null || uri.getRawFragment() != null</span>
-<span class="fc bfc" id="L111" title="All 2 branches covered.">                    || !List.of(&quot;&quot;, &quot;/&quot;).contains(uri.getPath())) {</span>
-<span class="fc" id="L112">                throw new IllegalArgumentException();</span>
+<span class="fc" id="L177">            URI uri = URI.create(instance);</span>
+<span class="fc bfc" id="L178" title="All 4 branches covered.">            if (token.isEmpty() || !&quot;https&quot;.equalsIgnoreCase(uri.getScheme())</span>
+<span class="fc bfc" id="L179" title="All 4 branches covered.">                    || uri.getHost() == null || uri.getRawUserInfo() != null</span>
+<span class="fc bfc" id="L180" title="All 4 branches covered.">                    || uri.getRawQuery() != null || uri.getRawFragment() != null</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">                    || !List.of(&quot;&quot;, &quot;/&quot;).contains(uri.getPath())) {</span>
+<span class="fc" id="L182">                throw new IllegalArgumentException();</span>
             }
-<span class="fc bfc" id="L114" title="All 2 branches covered.">            return instance.endsWith(&quot;/&quot;) ? instance.substring(0, instance.length() - 1) : instance;</span>
-<span class="fc" id="L115">        } catch (IllegalArgumentException failure) {</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">            return instance.endsWith(&quot;/&quot;) ? instance.substring(0, instance.length() - 1) : instance;</span>
+<span class="fc" id="L185">        } catch (IllegalArgumentException failure) {</span>
             // Do not retain configuration values in the exception or its cause.
-<span class="fc" id="L117">            throw new MastodonException(503, &quot;Configure a valid Mastodon HTTPS instance and access token.&quot;);</span>
+<span class="fc" id="L187">            throw new MastodonException(503, &quot;Configure a valid Mastodon HTTPS instance and access token.&quot;, false, Duration.ZERO);</span>
         }
     }
 
     /**
      * Maps successful content and translates upstream status codes.
      * @param response the completed HTTP response
+     * @param limit the maximum requested page size
      * @return the parsed posts
      * @author Nabeel Ali
      */
-    private List&lt;Post&gt; readResponse(WSResponse response) {
+    private List&lt;Post&gt; readResponse(WSResponse response, int limit) {
         // A timeline success is HTTP 200; other responses must not reach the mapper.
-<span class="fc bfc" id="L129" title="All 6 branches covered.">        switch (response.getStatus()) {</span>
+<span class="fc bfc" id="L200" title="All 6 branches covered.">        switch (response.getStatus()) {</span>
             case 200:
                 try {
-<span class="fc" id="L132">                    List&lt;Post&gt; posts = mapper.parse(response.getBody());</span>
-<span class="fc bfc" id="L133" title="All 2 branches covered.">                    if (posts.size() &gt; 40) {</span>
-<span class="fc" id="L134">                        throw new IllegalArgumentException();</span>
+<span class="fc" id="L203">                    List&lt;Post&gt; posts = mapper.parse(response.getBody());</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                    if (posts.size() &gt; limit) {</span>
+<span class="fc" id="L205">                        throw new IllegalArgumentException();</span>
                     }
-<span class="fc" id="L136">                    return posts;</span>
-<span class="fc" id="L137">                } catch (IllegalArgumentException failure) {</span>
-<span class="fc" id="L138">                    throw new MastodonException(502, &quot;Mastodon returned invalid post data.&quot;);</span>
+<span class="fc" id="L207">                    return posts;</span>
+<span class="fc" id="L208">                } catch (IllegalArgumentException failure) {</span>
+<span class="fc" id="L209">                    throw new MastodonException(502, &quot;Mastodon returned invalid post data.&quot;);</span>
                 }
             case 401:
             case 403:
-<span class="fc" id="L142">                throw new MastodonException(502, &quot;Mastodon authentication failed. Check the access token and read:statuses permission.&quot;);</span>
+<span class="fc" id="L213">                throw new MastodonException(502, &quot;Mastodon authentication failed. Check the access token and read:statuses permission.&quot;, false, Duration.ZERO);</span>
             case 429:
-<span class="fc" id="L144">                throw new MastodonException(503, &quot;Mastodon is rate limiting requests. Please try again later.&quot;);</span>
+<span class="fc" id="L215">                throw new MastodonException(503, &quot;Mastodon is rate limiting requests. Please try again later.&quot;,</span>
+<span class="fc" id="L216">                        true, retryDelay(response));</span>
             case 503:
-<span class="fc" id="L146">                throw new MastodonException(503, &quot;Mastodon is temporarily unavailable. Please try again later.&quot;);</span>
+<span class="fc" id="L218">                throw new MastodonException(503, &quot;Mastodon is temporarily unavailable. Please try again later.&quot;);</span>
             case 504:
-<span class="fc" id="L148">                throw new MastodonException(504, &quot;Mastodon took too long to respond. Please try again later.&quot;);</span>
+<span class="fc" id="L220">                throw new MastodonException(504, &quot;Mastodon took too long to respond. Please try again later.&quot;);</span>
             default:
-<span class="fc" id="L150">                throw new MastodonException(502, &quot;Unable to retrieve posts from Mastodon. Please try again later.&quot;);</span>
+<span class="fc" id="L222">                throw new MastodonException(502, &quot;Unable to retrieve posts from Mastodon. Please try again later.&quot;);</span>
         }
+    }
+
+    /** Reads Retry-After as seconds or an HTTP date.
+     * @param response rate-limited response
+     * @return minimum wait, or zero when the header is absent or invalid
+     * @author Nabeel Ali */
+    private Duration retryDelay(WSResponse response) {
+<span class="fc" id="L231">        return response.getSingleHeader(&quot;Retry-After&quot;).map(value -&gt; {</span>
+            try {
+                return Duration.ofSeconds(Math.max(0, Long.parseLong(value)));
+            } catch (NumberFormatException dateHeader) {
+                try {
+                    var date = java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME);
+                    return Duration.ofSeconds(Math.max(0, date.toEpochSecond() - java.time.Instant.now().getEpochSecond()));
+                } catch (java.time.format.DateTimeParseException invalid) {
+                    return Duration.ZERO;
+                }
+            }
+<span class="fc" id="L242">        }).orElse(Duration.ZERO);</span>
     }
 
     /**
@@ -159,15 +250,15 @@ public final class MastodonClient {
      */
     private MastodonException safeFailure(Throwable failure) {
         // CompletionStage can wrap the original failure in CompletionException.
-<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {</span>
-<span class="fc bfc" id="L163" title="All 2 branches covered.">            if (cause instanceof MastodonException known) {</span>
-<span class="fc" id="L164">                return known;</span>
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">            if (cause instanceof MastodonException known) {</span>
+<span class="fc" id="L255">                return known;</span>
             }
-<span class="fc bfc" id="L166" title="All 4 branches covered.">            if (cause instanceof TimeoutException || cause instanceof SocketTimeoutException) {</span>
-<span class="fc" id="L167">                return new MastodonException(504, &quot;Mastodon took too long to respond. Please try again later.&quot;);</span>
+<span class="fc bfc" id="L257" title="All 4 branches covered.">            if (cause instanceof TimeoutException || cause instanceof SocketTimeoutException) {</span>
+<span class="fc" id="L258">                return new MastodonException(504, &quot;Mastodon took too long to respond. Please try again later.&quot;);</span>
             }
         }
-<span class="fc" id="L170">        return new MastodonException(503, &quot;Unable to connect to Mastodon. Please try again later.&quot;);</span>
+<span class="fc" id="L261">        return new MastodonException(503, &quot;Unable to connect to Mastodon. Please try again later.&quot;);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

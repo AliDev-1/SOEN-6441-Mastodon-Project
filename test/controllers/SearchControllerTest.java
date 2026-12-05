@@ -67,7 +67,7 @@ public class SearchControllerTest extends WithApplication {
         assertEquals(first.getAuthorName(), doc.selectFirst(".author").text());
         assertEquals("@author@example.org", doc.selectFirst(".handle").text());
         assertEquals("1970-01-01T00:00:00Z", doc.selectFirst("time").attr("datetime"));
-        assertEquals(List.of("1970-01-01T00:00:00Z", "en", "public"), doc.selectFirst("article").select("dd").eachText());
+        assertEquals(List.of("Dec 31, 1969 at 7:00 PM EST", "en", "public"), doc.selectFirst("article").select("dd").eachText());
         assertEquals(first.getContent(), doc.selectFirst(".post-content").text());
         assertEquals(first.getUrl(), doc.selectFirst(".original-link").attr("href"));
         assertEquals("Second", doc.select(".author").get(1).text());

@@ -9,6 +9,8 @@ lazy val pekkoVersion = "1.0.3"
 lazy val root = (project in file("."))
   .enablePlugins(PlayJava)
   .settings(
+    // sbt run starts the HTTP server before application.conf is loaded.
+    PlayKeys.devSettings += "play.server.websocket.periodic-keep-alive-max-idle" -> "25s",
     name := "mawa",
     version := "0.1.0-SNAPSHOT",
     scalaVersion := "2.13.18",

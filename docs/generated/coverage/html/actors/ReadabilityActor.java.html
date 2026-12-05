@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReadabilityActor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=2;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">MAWA coverage</a> &gt; <a href="index.source.html" class="el_package">actors</a> &gt; <span class="el_source">ReadabilityActor.java</span></div><h1>ReadabilityActor.java</h1><pre class="source lang-java linenums">package actors;
+
+import java.util.Map;
+import models.Post;
+import models.Readability;
+import models.SearchPage;
+import org.apache.pekko.actor.typed.ActorRef;
+import org.apache.pekko.actor.typed.Behavior;
+import org.apache.pekko.actor.typed.javadsl.Behaviors;
+import org.apache.pekko.pattern.StatusReply;
+import services.MastodonException;
+import services.ReadabilityService;
+
+/** Calculates readability from the requested snapshot. AI assistance with D2 actor implementation.
+ * @author Nabeel Ali */
+public final class ReadabilityActor {
+    /** Provides a behavior through the factory.
+     * @author Nabeel Ali */
+    private ReadabilityActor() { }
+
+    /** Requests accepted by the readability actor. */
+    public interface Command { }
+
+    /** Requests scores indexed by post ID.
+     * @param page cached snapshot
+     * @param replyTo recipient of the scores */
+<span class="fc" id="L27">    public record Overview(SearchPage page, ActorRef&lt;Map&lt;String, Readability&gt;&gt; replyTo) implements Command { }</span>
+
+    /** Requests one post and its score.
+     * @param page cached snapshot
+     * @param postId selected post ID
+     * @param replyTo recipient of the result or lookup failure */
+<span class="fc" id="L33">    public record Detail(SearchPage page, String postId, ActorRef&lt;StatusReply&lt;ScoredPost&gt;&gt; replyTo) implements Command { }</span>
+
+    /** Holds the selected post with its calculated score.
+     * @param post cached post
+     * @param score calculated score */
+<span class="fc" id="L38">    public record ScoredPost(Post post, Readability score) { }</span>
+
+    /** Reuses the D1 calculator for both views.
+     * @param service local readability calculator
+     * @return typed actor behavior
+     * @author Nabeel Ali */
+    public static Behavior&lt;Command&gt; create(ReadabilityService service) {
+<span class="fc" id="L45">        return Behaviors.receive(Command.class)</span>
+<span class="fc" id="L46">                .onMessage(Overview.class, request -&gt; {</span>
+                    request.replyTo().tell(service.analyzePage(request.page()));
+                    return Behaviors.same();
+                })
+<span class="fc" id="L50">                .onMessage(Detail.class, request -&gt; {</span>
+                    // A missing post is an ordinary lookup failure. Keep serving the next request.
+                    try {
+                        Post post = service.findPost(request.page(), request.postId());
+                        request.replyTo().tell(StatusReply.success(new ScoredPost(post, service.analyze(post))));
+                    } catch (MastodonException missing) {
+                        request.replyTo().tell(StatusReply.error(missing));
+                    }
+                    return Behaviors.same();
+<span class="fc" id="L59">                }).build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

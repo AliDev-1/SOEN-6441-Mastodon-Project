@@ -1,8 +1,18 @@
 # Implementation progress
 
-The project concludes with Phase 11 (Documentation and generated reports).
-Each phase includes relevant tests and documentation. The assistant stops after
-each phase for review. Nabeel Ali commits and pushes manually before the next phase.
+## Delivery 2
+
+| Phase | Checkpoint | Commit or evidence |
+| --- | --- | --- |
+| 1. Baseline | D1 regression run and matching Pekko Typed test kit | 14ea8c7 |
+| 2. Timeline client | Latest ten and forward catch-up | cfb2d9f |
+| 3. User actors | Session isolation, supervision and retry | 07f8cbd |
+| 4. Individual actors | Readability and word statistics | b5059f9 |
+| 5. Browser push | Same-origin WebSocket, history and dynamic feed | 54ad9d0 |
+| 6. Revisions | Stable saved analyses and older-page navigation | 4edfbaa |
+| 7. Final verification | Documentation, clean build, reports, ZIP and demo preparation | [Verification](VERIFICATION.md) |
+
+## Delivery 1 milestones
 
 | Phase | Deliverable | Status | Suggested commit |
 | --- | --- | --- | --- |
@@ -16,7 +26,7 @@ each phase for review. Nabeel Ali commits and pushes manually before the next ph
 | 8 | Readability scores and post details page | Committed by Nabeel as `fdc40ce` | `feat: add post readability and details` |
 | 9 | Streams word analysis and statistics page | Committed by Nabeel as `689e944` | `feat: add word frequency statistics with streams` |
 | 10 | Coverage completion and full-flow verification | Committed by Nabeel as `21eebbb` | `test: complete branch coverage and failure cases` |
-| 11 | Final documentation, diagram, generated Javadoc | Prepared and verified; awaiting manual commit | `docs: complete design testing and API documentation` |
+| 11 | Final documentation, diagram, generated Javadoc | Committed as ac14db6 | `docs: complete design testing and API documentation` |
 
 The handoffs below are historical snapshots, not the current feature status.
 See the table above and [REQUIREMENTS.md](REQUIREMENTS.md) for remaining work.

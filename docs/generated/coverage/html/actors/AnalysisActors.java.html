@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisActors.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=2;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">MAWA coverage</a> &gt; <a href="index.source.html" class="el_package">actors</a> &gt; <span class="el_source">AnalysisActors.java</span></div><h1>AnalysisActors.java</h1><pre class="source lang-java linenums">package actors;
+
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.CompletionStage;
+import models.Readability;
+import models.SearchPage;
+import models.WordStatistics;
+import org.apache.pekko.actor.ActorSystem;
+import org.apache.pekko.actor.typed.ActorRef;
+import org.apache.pekko.actor.typed.Props;
+import org.apache.pekko.actor.typed.Scheduler;
+import org.apache.pekko.actor.typed.javadsl.Adapter;
+import org.apache.pekko.actor.typed.javadsl.AskPattern;
+import services.ReadabilityService;
+import services.WordStatisticsService;
+
+/** Connects Play requests to application-owned typed analysis actors. AI assistance with D2 wiring.
+ * @author Nabeel Ali */
+@Singleton
+public final class AnalysisActors {
+    /** Maximum wait for a local analysis reply. */
+<span class="fc" id="L25">    private static final Duration TIMEOUT = Duration.ofSeconds(5);</span>
+    /** Play's scheduler manages request timeouts. */
+    private final Scheduler scheduler;
+    /** Processes readability requests. */
+    private final ActorRef&lt;ReadabilityActor.Command&gt; readability;
+    /** Processes word counting requests. */
+    private final ActorRef&lt;WordStatisticsActor.Analyze&gt; statistics;
+
+    /** Starts one stateless actor per task in Play's existing ActorSystem.
+     * @param system Play-managed system
+     * @param scores readability calculator
+     * @param words word counter
+     * @author Nabeel Ali */
+    @Inject
+<span class="fc" id="L39">    public AnalysisActors(ActorSystem system, ReadabilityService scores, WordStatisticsService words) {</span>
+<span class="fc" id="L40">        var typed = Adapter.toTyped(system);</span>
+<span class="fc" id="L41">        scheduler = typed.scheduler();</span>
+<span class="fc" id="L42">        readability = typed.systemActorOf(ReadabilityActor.create(scores), &quot;readability&quot;, Props.empty());</span>
+<span class="fc" id="L43">        statistics = typed.systemActorOf(WordStatisticsActor.create(words), &quot;word-statistics&quot;, Props.empty());</span>
+<span class="fc" id="L44">    }</span>
+
+    /** Requests scores for the results view.
+     * @param page displayed snapshot
+     * @return asynchronous scores by ID
+     * @author Nabeel Ali */
+    public CompletionStage&lt;Map&lt;String, Readability&gt;&gt; overview(SearchPage page) {
+<span class="fc" id="L51">        return AskPattern.ask(readability, reply -&gt; new ReadabilityActor.Overview(page, reply), TIMEOUT, scheduler);</span>
+    }
+
+    /** Requests the selected post, propagating a controlled lookup error.
+     * @param page displayed snapshot
+     * @param id selected post
+     * @return asynchronous detail
+     * @author Nabeel Ali */
+    public CompletionStage&lt;ReadabilityActor.ScoredPost&gt; detail(SearchPage page, String id) {
+<span class="fc" id="L60">        return AskPattern.askWithStatus(readability, reply -&gt; new ReadabilityActor.Detail(page, id, reply), TIMEOUT, scheduler);</span>
+    }
+
+    /** Requests ordered frequencies for the statistics view.
+     * @param page displayed snapshot
+     * @return asynchronous counts
+     * @author Nabeel Ali */
+    public CompletionStage&lt;WordStatistics&gt; words(SearchPage page) {
+<span class="fc" id="L68">        return AskPattern.ask(statistics, reply -&gt; new WordStatisticsActor.Analyze(page, reply), TIMEOUT, scheduler);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

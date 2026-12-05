@@ -1,5 +1,11 @@
 # Development setup
 
+For D2 live search, load the local credentials before starting Play, allow
+JavaScript, and open the form on the same origin as the WebSocket. A reverse
+proxy must forward WebSocket upgrades and preserve the browser-facing origin.
+The worker reads `mastodon.live.poll-interval` from `conf/application.conf`
+(default five seconds). A new tab or a reconnection starts a fresh session.
+
 These instructions prepare the environment and run the complete MAWA application.
 
 ## Java and sbt
@@ -56,7 +62,7 @@ are in `docs/generated/`; see [report instructions](GENERATED_REPORTS.md).
 
 `sbt test` checks behavior. `sbt jacoco` runs those same tests with coverage tracking;
 `sbt javadoc` generates API documentation without running tests. Running `sbt test
-jacoco javadoc` runs the tests twice. Expect 88 passing tests and 100% handwritten
+jacoco javadoc` runs the tests twice. Expect 100 passing tests and 100% handwritten
 line/method/branch coverage. Some failure tests deliberately emit exception logs;
 check the final summary for failures. Mockito may emit a Java-agent warning on JDK 21.
 
@@ -149,7 +155,3 @@ tests use mocks and do not contact Mastodon.
 - Saved link returns 410: its in-memory snapshot expired or was evicted; search again.
 - Reports are missing: regenerate with `sbt jacoco javadoc`; `clean` removes build outputs.
 
-## Before submission
-
-Confirm the task allocation in Moodle, obtain the official
-Expectation of Originality form, and confirm the TA demonstration arrangements.

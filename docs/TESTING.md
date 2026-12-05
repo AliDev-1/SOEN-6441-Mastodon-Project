@@ -1,5 +1,20 @@
 # Testing strategy
 
+## Delivery 2 test map
+
+| Behavior | Evidence |
+| --- | --- |
+| Latest ten and multi-batch updates | MastodonClientTest checks min_id order, overlap, retry and response bounds. |
+| Session history, stale replies and cleanup | LiveSessionTest runs production actors in Java Typed TestKit with a manual scheduler. |
+| Supervision | The same fixture controls pending responses, timeouts, rate limits and permanent errors. |
+| Individual tasks | ReadabilityActorTest verifies exact scores and a missing ID. WordStatisticsActorTest verifies ordered counts and isolation between snapshots. |
+| Push through the browser endpoint | LiveSocketTest uses a real local WebSocket connection and Guice's mock API. It checks origin rejection, ten initial posts, a later unsolicited batch, and saved revision URLs. |
+| Saved-page lifetime | SearchServiceTest advances the cache clock and checks independent expiry. |
+
+The full suite contains 100 executed JUnit cases. Run `sbt -batch 'testOnly controllers.LiveSocketTest'` to check the socket endpoint.
+
+## Delivery 1 test history
+
 Run `sbt test` for JUnit tests and `sbt jacoco` for tests with coverage. The tests
 use an isolated Play application and never contact the live Mastodon API.
 Mockito isolates the client and search service from the network.

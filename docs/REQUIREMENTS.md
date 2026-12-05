@@ -1,4 +1,27 @@
-# Delivery 1 requirements
+# Delivery requirements
+
+## Delivery 2 acceptance checklist
+
+Delivery 2 continues the Java, testing, documentation, pagination and analysis
+requirements recorded in the archived D1 section below. Its live search replaces the D1 restriction on application
+actors and WebSockets. Implementation and verification evidence follows.
+
+| Phase | Required outcome | Acceptance evidence |
+| --- | --- | --- |
+| 1. Baseline and feedback | Recheck D1 and fix issues identified in TA feedback. | Record the baseline and track each reported issue to a regression check. Feedback confirmation is pending. |
+| 2. Timeline requests | Immediately request the latest ten matching posts on each new search. | Mock empty, short and full seed batches. Verify cursors and multi-batch catch-up. |
+| 3. Session and supervision | One Pekko actor per WebSocket owns the user's search history. A supervisor handles failures. | Java Typed TestKit checks independent sessions, stale responses, duplicate IDs, retry behavior and cleanup on disconnect. |
+| 4. Individual tasks | Use dedicated readability and word-statistics actors with explicit messages. | Java TestKit verifies both actors in an ActorSystem with independently calculated results. |
+| 5. Browser push | Deliver the initial posts and insert new matching posts once in newest-first order through a Play WebSocket. | A browser receives an update without issuing another search or refreshing. |
+| 6. Integration | Connect live search, analysis, and saved-page navigation. | Exercise a real application WebSocket against a Guice-injected simulated API. Verify saved revisions and older pages. |
+| 7. Verification and delivery | Retain D1 coverage, Javadoc and AI disclosure, and prepare the demo and Moodle package. | Clean build and reports verified. See [verification](VERIFICATION.md) for the package. Include a newly signed originality form only if group membership changed. |
+
+The upstream source is the Mastodon REST API. A server-side worker checks
+for new posts and Play pushes them to the browser. Five seconds is the default
+poll interval and is a configuration choice. Readability is Nabeel Ali's primary
+individual task. Word statistics is the additional D1 feature continued in D2.
+
+## Archived Delivery 1 requirements
 
 This checklist tracks the requirements in **Project Delivery 1 v1.1**, supplied as
 `SOEN 6441 D1 F26.docx`. Unchecked items are not yet verified. Implementation
@@ -78,24 +101,3 @@ submission items remain separate checks.
 - No database, CI deployment, or automatic browser updates in this delivery.
 
 These defaults are project decisions, not additional requirements quoted from the assignment.
-
-## Delivery 2 acceptance checklist
-
-Delivery 2 continues the Java, testing, documentation, pagination and analysis
-requirements above. Its live search replaces the D1 restriction on application
-actors and WebSockets. Check each item after its implementation and tests pass.
-
-| Phase | Required outcome | Acceptance evidence |
-| --- | --- | --- |
-| 1. Baseline and feedback | Recheck D1 and fix issues identified in TA feedback. | Record the baseline and track each reported issue to a regression check. Feedback confirmation is pending. |
-| 2. Timeline requests | Immediately request the latest ten matching posts on each new search. | Mock empty, short and full seed batches. Verify cursors and multi-batch catch-up. |
-| 3. Session and supervision | One Pekko actor per WebSocket owns the user's search history. A supervisor handles failures. | Java Typed TestKit checks independent sessions, stale responses, duplicate IDs, retry behavior and cleanup on disconnect. |
-| 4. Individual tasks | Use dedicated readability and word-statistics actors with explicit messages. | Java TestKit verifies both actors in an ActorSystem with independently calculated results. |
-| 5. Browser push | Deliver the initial posts and append new matching posts once through a Play WebSocket. | A browser receives an update without issuing another search or refreshing. |
-| 6. Integration | Connect live search, analysis, and saved-page navigation. | Exercise a real application WebSocket against a Guice-injected simulated API. Verify saved revisions and older pages. |
-| 7. Verification and delivery | Retain D1 coverage, Javadoc and AI disclosure, and prepare the demo and Moodle package. | Verify a clean checkout, generated reports, archive contents and demo with all members. Include a newly signed originality form only if group membership changed. |
-
-The planned upstream source is the Mastodon REST API. A server-side worker checks
-for new posts and Play pushes them to the browser. Five seconds is the proposed
-poll interval and is a configuration choice. Readability is Nabeel Ali's primary
-individual task. Word statistics is the additional D1 feature continued in D2.

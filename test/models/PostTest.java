@@ -35,10 +35,22 @@ public class PostTest {
         assertEquals("Alice", post.getAuthorName());
         assertEquals("alice@example.org", post.getAuthorHandle());
         assertEquals(published, post.getCreatedAt());
+        assertEquals("Jan 1, 2026 at 7:00 AM EST", post.getPublicationLabel());
         assertEquals("Unknown", post.getLanguage());
         assertEquals("", post.getContent());
         assertEquals("https://example.org/@alice/1", post.getUrl());
         assertEquals("public", post.getVisibility());
+    }
+
+    /**
+     * Checks the previous local date when daylight saving time is in effect.
+     * @author Nabeel Ali
+     */
+    @Test
+    public void displaysEasternDaylightTimeAcrossMidnight() {
+        Post post = new Post("1", "Alice", "alice", Instant.parse("2026-07-05T02:49:45.797Z"),
+                "en", "", "https://example.org/1", "public");
+        assertEquals("Jul 4, 2026 at 10:49 PM EDT", post.getPublicationLabel());
     }
 
     /**

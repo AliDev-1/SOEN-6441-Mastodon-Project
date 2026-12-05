@@ -1,5 +1,6 @@
 package models;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -49,7 +50,8 @@ public final class SearchPage {
         this.id = Objects.requireNonNull(id, "id");
         this.hashtag = Objects.requireNonNull(hashtag, "hashtag");
         this.cursor = Objects.requireNonNull(cursor, "cursor");
-        this.posts = List.copyOf(posts);
+        this.posts = List.copyOf(posts).stream()
+                .sorted(Comparator.comparing(Post::getCreatedAt).reversed()).toList();
     }
 
     /** Returns the snapshot identifier.
@@ -71,7 +73,7 @@ public final class SearchPage {
     public String getCursor() { return cursor; }
 
     /** Returns the cached posts.
-     * @return the unmodifiable posts in API order
+     * @return the unmodifiable posts in newest-first display order
      * @author Nabeel Ali
      */
     public List<Post> getPosts() { return posts; }

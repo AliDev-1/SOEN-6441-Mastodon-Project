@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WordStatisticsActor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=2;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">MAWA coverage</a> &gt; <a href="index.source.html" class="el_package">actors</a> &gt; <span class="el_source">WordStatisticsActor.java</span></div><h1>WordStatisticsActor.java</h1><pre class="source lang-java linenums">package actors;
+
+import models.SearchPage;
+import models.WordStatistics;
+import org.apache.pekko.actor.typed.ActorRef;
+import org.apache.pekko.actor.typed.Behavior;
+import org.apache.pekko.actor.typed.javadsl.Behaviors;
+import services.WordStatisticsService;
+
+/** Computes word statistics for a single snapshot per message. AI assistance with D2 actor implementation.
+ * @author Nabeel Ali */
+public final class WordStatisticsActor {
+    /** Provides a behavior through the factory.
+     * @author Nabeel Ali */
+    private WordStatisticsActor() { }
+
+    /** Requests counts for the supplied page.
+     * @param page cached snapshot
+     * @param replyTo recipient of the ordered statistics */
+<span class="fc" id="L20">    public record Analyze(SearchPage page, ActorRef&lt;WordStatistics&gt; replyTo) { }</span>
+
+    /** Delegates word counting to the D1 Streams implementation.
+     * @param service local word statistics calculator
+     * @return typed actor behavior
+     * @author Nabeel Ali */
+    public static Behavior&lt;Analyze&gt; create(WordStatisticsService service) {
+<span class="fc" id="L27">        return Behaviors.receiveMessage(request -&gt; {</span>
+            request.replyTo().tell(service.analyze(request.page()));
+            return Behaviors.same();
+        });
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

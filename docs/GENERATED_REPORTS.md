@@ -33,8 +33,7 @@ and recopy after Java or test changes; do not hand-edit generated HTML. Copy onl
 a successful build. The first command runs tests with coverage and generates
 Javadoc; it does not contact Mastodon.
 
-Expected current result: 88 passing tests, 14 production classes, 286/286 lines,
-146/146 branches, and 55/55 methods covered. Compiler-generated routes and Twirl
-classes are excluded from JaCoCo, but route tests exercise their rendered output.
-The Javadoc build includes tests/private helpers and renders method-level author
-entries through temporary source copies, without modifying the Java source files.
+The verified D2 run passed 100 JUnit cases with 354/354 measured lines,
+146/146 branches and 91/91 methods covered. Actor and WebSocket code appears
+in the reports. Generated route and template classes are excluded from the
+coverage counters. Their behavior is exercised by HTTP and WebSocket tests.

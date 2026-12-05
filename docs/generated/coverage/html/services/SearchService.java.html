@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import models.SearchPage;
+import models.Post;
 
 /**
  * Shares asynchronous page requests and retains bounded, expiring snapshots.
@@ -38,8 +39,8 @@ public final class SearchService {
      */
     @Inject
     public SearchService(MastodonClient client, Config config, SearchInput input) {
-<span class="fc" id="L41">        this(client, config, input, Ticker.systemTicker());</span>
-<span class="fc" id="L42">    }</span>
+<span class="fc" id="L42">        this(client, config, input, Ticker.systemTicker());</span>
+<span class="fc" id="L43">    }</span>
 
     /**
      * Allows tests to advance time without sleeping.
@@ -49,16 +50,16 @@ public final class SearchService {
      * @param ticker the monotonic clock
      * @author Nabeel Ali
      */
-<span class="fc" id="L52">    SearchService(MastodonClient client, Config config, SearchInput input, Ticker ticker) {</span>
-<span class="fc" id="L53">        this.client = client;</span>
-<span class="fc" id="L54">        this.input = input;</span>
-<span class="fc bfc" id="L55" title="All 2 branches covered.">        this.instance = config.hasPath(&quot;mastodon.instance&quot;)</span>
-<span class="fc" id="L56">                ? config.getString(&quot;mastodon.instance&quot;).strip() : &quot;&quot;;</span>
+<span class="fc" id="L53">    SearchService(MastodonClient client, Config config, SearchInput input, Ticker ticker) {</span>
+<span class="fc" id="L54">        this.client = client;</span>
+<span class="fc" id="L55">        this.input = input;</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        this.instance = config.hasPath(&quot;mastodon.instance&quot;)</span>
+<span class="fc" id="L57">                ? config.getString(&quot;mastodon.instance&quot;).strip() : &quot;&quot;;</span>
         // Caffeine atomically shares pending loads and automatically removes failed loads.
-<span class="fc" id="L58">        this.pages = Caffeine.newBuilder().maximumSize(100)</span>
-<span class="fc" id="L59">                .expireAfterWrite(Duration.ofMinutes(10)).ticker(ticker)</span>
-<span class="fc" id="L60">                .executor(Runnable::run).buildAsync();</span>
-<span class="fc" id="L61">    }</span>
+<span class="fc" id="L59">        this.pages = Caffeine.newBuilder().maximumSize(100)</span>
+<span class="fc" id="L60">                .expireAfterWrite(Duration.ofMinutes(10)).ticker(ticker)</span>
+<span class="fc" id="L61">                .executor(Runnable::run).buildAsync();</span>
+<span class="fc" id="L62">    }</span>
 
     /**
      * Returns a cached page or starts one shared asynchronous request.
@@ -69,16 +70,29 @@ public final class SearchService {
      */
     public CompletionStage&lt;SearchPage&gt; search(String hashtag, String cursor) {
         try {
-<span class="fc" id="L72">            String tag = input.hashtag(hashtag);</span>
-<span class="fc" id="L73">            String maxId = input.cursor(cursor);</span>
-<span class="fc" id="L74">            List&lt;String&gt; key = List.of(instance, tag, maxId);</span>
+<span class="fc" id="L73">            String tag = input.hashtag(hashtag);</span>
+<span class="fc" id="L74">            String maxId = input.cursor(cursor);</span>
+<span class="fc" id="L75">            List&lt;String&gt; key = List.of(instance, tag, maxId);</span>
             // Copy the future so caller cancellation cannot cancel the shared request.
-<span class="fc" id="L76">            return pages.get(key, (ignored, executor) -&gt; client.fetchPosts(tag, maxId)</span>
+<span class="fc" id="L77">            return pages.get(key, (ignored, executor) -&gt; client.fetchPosts(tag, maxId)</span>
                     .thenApply(posts -&gt; new SearchPage(UUID.randomUUID().toString(), tag, maxId, posts))
-<span class="fc" id="L78">                    .toCompletableFuture()).copy();</span>
-<span class="fc" id="L79">        } catch (MastodonException failure) {</span>
-<span class="fc" id="L80">            return CompletableFuture.failedFuture(failure);</span>
+<span class="fc" id="L79">                    .toCompletableFuture()).copy();</span>
+<span class="fc" id="L80">        } catch (MastodonException failure) {</span>
+<span class="fc" id="L81">            return CompletableFuture.failedFuture(failure);</span>
         }
+    }
+
+    /** Publishes one live revision into the same bounded cache used by saved-page routes.
+     * @param hashtag normalized tag
+     * @param posts complete displayed feed in browser order
+     * @param oldestId lower boundary for older-page navigation
+     * @return immutable revision
+     * @author Nabeel Ali */
+    public SearchPage saveLive(String hashtag, List&lt;Post&gt; posts, String oldestId) {
+<span class="fc" id="L92">        String id = UUID.randomUUID().toString();</span>
+<span class="fc" id="L93">        SearchPage revision = new SearchPage(id, hashtag, &quot;&quot;, posts, oldestId, &quot;&quot;);</span>
+<span class="fc" id="L94">        pages.put(List.of(&quot;live&quot;, id), CompletableFuture.completedFuture(revision));</span>
+<span class="fc" id="L95">        return revision;</span>
     }
 
     /**
@@ -89,12 +103,12 @@ public final class SearchService {
      */
     public CompletionStage&lt;SearchPage&gt; cachedPage(String id) {
         // The synchronous view exposes only completed, unexpired values; no waits occur.
-<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (SearchPage page : pages.synchronous().asMap().values()) {</span>
-<span class="fc bfc" id="L93" title="All 2 branches covered.">            if (page.getId().equals(id)) {</span>
-<span class="fc" id="L94">                return CompletableFuture.completedFuture(page);</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (SearchPage page : pages.synchronous().asMap().values()) {</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (page.getId().equals(id)) {</span>
+<span class="fc" id="L108">                return CompletableFuture.completedFuture(page);</span>
             }
-<span class="fc" id="L96">        }</span>
-<span class="fc" id="L97">        return CompletableFuture.failedFuture(new MastodonException(410,</span>
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">        return CompletableFuture.failedFuture(new MastodonException(410,</span>
                 &quot;These search results have expired. Please search again.&quot;));
     }
     /**
@@ -105,34 +119,38 @@ public final class SearchService {
      */
     public CompletionStage&lt;SearchPage&gt; olderPage(String id) {
         // Expired source pages fail before any replacement query can be issued.
-<span class="fc" id="L108">        return cachedPage(id).thenCompose(page -&gt; {</span>
+<span class="fc" id="L122">        return cachedPage(id).thenCompose(page -&gt; {</span>
             String cursor = page.getNextCursor();
             if (cursor.isEmpty()) {
                 return CompletableFuture.failedFuture(new MastodonException(400,
                         &quot;There are no older posts to request from this page. Please search again.&quot;));
             }
-            return search(page.getHashtag(), cursor);
+            // Two live revisions can share an oldest post but have different back links.
+            List&lt;String&gt; key = List.of(&quot;older&quot;, id);
+            var retained = pages.getIfPresent(key);
+            if (retained != null) {
+                return retained.copy();
+            }
+            // Resolve the shared query before creating its parent-specific navigation entry.
+            return search(page.getHashtag(), cursor).thenApply(older -&gt; pages.synchronous().get(key,
+                    ignored -&gt; new SearchPage(UUID.randomUUID().toString(), page.getHashtag(), cursor,
+                            older.getPosts(), older.getNextCursor(), id)));
         });
     }
 
     /**
-     * Finds a still-cached predecessor using the cursor relationship, without fetching.
+     * Finds the exact originating snapshot while it remains cached.
      * @param page the displayed snapshot
      * @return the predecessor snapshot ID, or an empty string if unavailable
      * @author Nabeel Ali
      */
     public String previousPageId(SearchPage page) {
-<span class="fc bfc" id="L125" title="All 2 branches covered.">        if (page.getCursor().isEmpty()) {</span>
-<span class="fc" id="L126">            return &quot;&quot;;</span>
-        }
-        // Both pages must belong to the same hashtag in this instance's cache.
-<span class="fc bfc" id="L129" title="All 2 branches covered.">        for (SearchPage candidate : pages.synchronous().asMap().values()) {</span>
-<span class="fc bfc" id="L130" title="All 2 branches covered.">            if (candidate.getHashtag().equals(page.getHashtag())</span>
-<span class="fc bfc" id="L131" title="All 2 branches covered.">                    &amp;&amp; candidate.getNextCursor().equals(page.getCursor())) {</span>
-<span class="fc" id="L132">                return candidate.getId();</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        for (SearchPage candidate : pages.synchronous().asMap().values()) {</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            if (candidate.getId().equals(page.getParentId())) {</span>
+<span class="fc" id="L150">                return candidate.getId();</span>
             }
-<span class="fc" id="L134">        }</span>
-<span class="fc" id="L135">        return &quot;&quot;;</span>
+<span class="fc" id="L152">        }</span>
+<span class="fc" id="L153">        return &quot;&quot;;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

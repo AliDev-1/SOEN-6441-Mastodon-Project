@@ -77,13 +77,13 @@ public class LiveSocketTest {
         var api = mock(MastodonClient.class);
         var seed = new Post("1", "Alice", "alice", Instant.EPOCH, "en", "<script>text</script>",
                 "https://example.org/1", "public");
-        var newer = new Post("2", "Bob", "bob", Instant.EPOCH, "en", "New", "https://example.org/2", "public");
+        var newer = new Post("2", "Bob", "bob", Instant.EPOCH.minusSeconds(1), "en", "New", "https://example.org/2", "public");
         var seeds = new java.util.ArrayList<Post>();
         seeds.add(seed);
         for (int index = 1; index < 10; index++) {
-            seeds.add(new Post("older-" + index, "A", "a", Instant.EPOCH, "en", "Cat", "https://example.org", "public"));
+            seeds.add(new Post("older-" + index, "A", "a", Instant.EPOCH.minusSeconds(2), "en", "Cat", "https://example.org", "public"));
         }
-        var last = new Post("3", "C", "c", Instant.EPOCH, "en", "Bird", "https://example.org/3", "public");
+        var last = new Post("3", "C", "c", Instant.EPOCH.plusSeconds(1), "en", "Bird", "https://example.org/3", "public");
         when(api.fetchLatest("java")).thenReturn(CompletableFuture.completedFuture(seeds));
         when(api.fetchNewer("java", "1")).thenReturn(CompletableFuture.completedFuture(List.of(seed, newer, last)));
         when(api.fetchNewer("java", "3")).thenReturn(new CompletableFuture<>());
@@ -112,19 +112,22 @@ public class LiveSocketTest {
                 assertFalse(pushed.get("initial").asBoolean());
                 assertEquals(10, initial.get("posts").size());
                 assertEquals(2, pushed.get("posts").size());
-                assertEquals("2", pushed.at("/posts/0/id").asText());
+                assertEquals("3", pushed.at("/posts/0/id").asText());
+                assertEquals(0, pushed.at("/posts/0/position").intValue());
+                assertEquals("2", pushed.at("/posts/1/id").asText());
+                assertEquals(2, pushed.at("/posts/1/position").intValue());
                 // Follow actual links after the push; the earlier revision still has its original ten posts.
                 URI base = URI.create("http://" + host);
                 var before = get(http, base.resolve(initial.get("savedUrl").asText()));
                 var after = get(http, base.resolve(pushed.get("savedUrl").asText()));
                 assertEquals(10, before.select("article.post").size());
                 assertEquals(12, after.select("article.post").size());
-                assertEquals("Bird", after.select(".post-content").last().text());
+                assertEquals("Bird", after.select(".post-content").first().text());
                 var words = get(http, base.resolve(pushed.get("wordsUrl").asText()));
                 assertTrue(words.select("tbody th").eachText().contains("bird"));
                 assertFalse(get(http, base.resolve(initial.get("wordsUrl").asText()))
                         .select("tbody th").eachText().contains("bird"));
-                var detail = get(http, base.resolve(after.select(".details-link").last().attr("href")));
+                var detail = get(http, base.resolve(after.select(".details-link").first().attr("href")));
                 assertEquals("Bird", detail.selectFirst(".post-content").text());
                 for (var revision : List.of(initial, pushed)) {
                     var older = get(http, base.resolve(revision.get("olderUrl").asText()));

@@ -1,4 +1,19 @@
-# Phase 10 — Coverage and full-flow verification
+# Delivery verification
+
+## Delivery 2 phase 7 — Final build and package
+
+Verified release source `4edfbaa` from a fresh export of the Git tree on
+December 4, 2026. The export contained no repository metadata, prior build
+outputs or local environment file. On JDK 21, `sbt -batch clean test jacoco
+javadoc` passed. Both test runs reported 100 passing cases. The measured
+totals were 354/354 lines, 146/146 branches and 91/91 methods. Strict Javadoc
+generation succeeded, including the private helpers and test sources.
+
+The source ZIP includes application code, tests, configuration, build files,
+static assets, the README, the project guides and copies of the reports from
+this build. Validated the ZIP member contents against the workspace, checked local documentation links, and compared all 95 Javadoc files and 84 coverage files with the build outputs. Extracting the package into a separate directory and running `sbt -batch 'testOnly controllers.LiveSocketTest'` passed the real HTTP/WebSocket integration scenario. Moodle upload and TA attendance are team actions.
+
+## Archived Delivery 1 phase 10 — Coverage and full-flow verification
 
 This records verified behavior of the working tree after Phase 9 (Word statistics) commit `689e944`.
 Phase 10 (Coverage and full-flow verification) adds integration tests and documentation; it does not change production

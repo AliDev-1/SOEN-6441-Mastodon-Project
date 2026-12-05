@@ -29,7 +29,7 @@
         card.className = "post";
         appendText(card, "h2", post.author, "author");
         appendText(card, "p", "@" + post.handle, "handle");
-        appendText(card, "p", [post.date, post.language, post.visibility].join(" · "), "handle");
+        appendText(card, "p", [post.publicationLabel, post.language, post.visibility].join(" · "), "handle");
         appendText(card, "p", post.content || "This post has no text content.", "post-content");
         const link = appendText(card, "a", "View original post", "original-link");
         link.href = post.url; // The server mapper validates the absolute HTTP(S) URL.
@@ -50,9 +50,10 @@
             history.textContent = "Search history: " + event.history.map(tag => "#" + tag).join(" · ");
             status.textContent = "Connected. Loading the latest posts…";
         } else if (event.type === "posts") {
-            const batch = document.createDocumentFragment();
-            for (const post of event.posts) batch.append(postCard(post));
-            feed.append(batch);
+            // Positions arrive in ascending order, including posts published between existing cards.
+            for (const post of event.posts) {
+                feed.insertBefore(postCard(post), feed.children.item(post.position));
+            }
             count += event.posts.length;
             // Keep actions on existing cards tied to the currently displayed revision.
             saved.href = event.savedUrl;

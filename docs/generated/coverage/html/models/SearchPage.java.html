@@ -15,7 +15,11 @@ public final class SearchPage {
     private final String hashtag;
     /** Stores the requested cursor; empty means the first page. */
     private final String cursor;
-    /** Stores the posts in API order. */
+    /** Boundary used to browse posts older than this snapshot. */
+    private final String oldestId;
+    /** Snapshot from which this older page was requested. */
+    private final String parentId;
+    /** Stores the posts in display order. */
     private final List&lt;Post&gt; posts;
 
     /**
@@ -26,13 +30,27 @@ public final class SearchPage {
      * @param posts the retrieved posts
      * @author Nabeel Ali
      */
-<span class="fc" id="L29">    public SearchPage(String id, String hashtag, String cursor, List&lt;Post&gt; posts) {</span>
-        // Immutable values prevent callers from changing a shared result.
-<span class="fc" id="L31">        this.id = Objects.requireNonNull(id, &quot;id&quot;);</span>
-<span class="fc" id="L32">        this.hashtag = Objects.requireNonNull(hashtag, &quot;hashtag&quot;);</span>
-<span class="fc" id="L33">        this.cursor = Objects.requireNonNull(cursor, &quot;cursor&quot;);</span>
-<span class="fc" id="L34">        this.posts = List.copyOf(posts);</span>
+    public SearchPage(String id, String hashtag, String cursor, List&lt;Post&gt; posts) {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        this(id, hashtag, cursor, posts, posts.isEmpty() ? &quot;&quot; : posts.getLast().getId(), &quot;&quot;);</span>
 <span class="fc" id="L35">    }</span>
+
+    /** Creates an immutable revision with explicit navigation boundaries.
+     * @param id snapshot identifier
+     * @param hashtag normalized search
+     * @param cursor requested boundary
+     * @param posts posts in display order
+     * @param oldestId oldest post even when newer posts have been appended
+     * @param parentId originating snapshot for backward navigation
+     * @author Nabeel Ali */
+<span class="fc" id="L45">    public SearchPage(String id, String hashtag, String cursor, List&lt;Post&gt; posts, String oldestId, String parentId) {</span>
+<span class="fc" id="L46">        this.oldestId = oldestId;</span>
+<span class="fc" id="L47">        this.parentId = parentId;</span>
+        // Immutable values prevent callers from changing a shared result.
+<span class="fc" id="L49">        this.id = Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L50">        this.hashtag = Objects.requireNonNull(hashtag, &quot;hashtag&quot;);</span>
+<span class="fc" id="L51">        this.cursor = Objects.requireNonNull(cursor, &quot;cursor&quot;);</span>
+<span class="fc" id="L52">        this.posts = List.copyOf(posts);</span>
+<span class="fc" id="L53">    }</span>
 
     /** Returns the snapshot identifier.
      * @return the snapshot identifier
@@ -63,12 +81,12 @@ public final class SearchPage {
      * @author Nabeel Ali
      */
     public String getNextCursor() {
-        // Never infer exhaustion from a short page or convert opaque IDs to numbers.
-<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (posts.isEmpty()) {</span>
-<span class="fc" id="L68">            return &quot;&quot;;</span>
-        }
-<span class="fc" id="L70">        String next = posts.getLast().getId();</span>
-<span class="fc bfc" id="L71" title="All 2 branches covered.">        return next.equals(cursor) ? &quot;&quot; : next;</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        return oldestId.equals(cursor) ? &quot;&quot; : oldestId;</span>
     }
+
+    /** Returns the originating snapshot for an older page.
+     * @return parent snapshot identifier, or empty for a first page
+     * @author Nabeel Ali */
+    public String getParentId() { return parentId; }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

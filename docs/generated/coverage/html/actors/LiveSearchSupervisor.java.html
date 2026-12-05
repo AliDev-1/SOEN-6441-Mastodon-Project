@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LiveSearchSupervisor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=2;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">MAWA coverage</a> &gt; <a href="index.source.html" class="el_package">actors</a> &gt; <span class="el_source">LiveSearchSupervisor.java</span></div><h1>LiveSearchSupervisor.java</h1><pre class="source lang-java linenums">package actors;
+
+import java.time.Duration;
+import java.util.concurrent.CompletionException;
+import org.apache.pekko.actor.typed.ActorRef;
+import org.apache.pekko.actor.typed.Behavior;
+import org.apache.pekko.actor.typed.javadsl.Behaviors;
+import services.MastodonClient;
+import services.MastodonException;
+
+/** Supervises timeline fetches and preserves the cursor across retries. AI assistance with D2 supervision.
+ * @author Nabeel Ali */
+final class LiveSearchSupervisor {
+    /** Used by the behavior factory.
+     * @author Nabeel Ali */
+    private LiveSearchSupervisor() { }
+
+    /** Internal polling and completion messages. */
+    interface Command { }
+    /** Starts the next worker after the previous request completes. */
+<span class="fc" id="L21">    private enum Poll implements Command {</span>
+        /** Trigger the next fetch. */
+<span class="fc" id="L23">        NOW</span>
+    }
+
+    /** Newest ID accepted by this search. */
+    private String cursor;
+    /** Consecutive retries, capped at five doublings. */
+    private int failures;
+
+    /** Creates the owner of a single search and its timers.
+     * @param client injected API client
+     * @param interval configured polling interval
+     * @param tag normalized hashtag
+     * @param generation search sequence
+     * @param session user session
+     * @return supervisor behavior
+     * @author Nabeel Ali */
+    static Behavior&lt;Command&gt; create(MastodonClient client, Duration interval, String tag,
+                                    long generation, ActorRef&lt;UserSessionActor.Command&gt; session) {
+<span class="fc" id="L41">        return Behaviors.setup(context -&gt; Behaviors.withTimers(timers -&gt; {</span>
+            var state = new LiveSearchSupervisor();
+            context.getSelf().tell(Poll.NOW);
+            return Behaviors.receive(Command.class)
+                    .onMessage(Poll.class, poll -&gt; {
+                        context.spawnAnonymous(TimelineWorker.create(client, tag, state.cursor, context.getSelf()));
+                        return Behaviors.same();
+                    })
+                    .onMessage(TimelineWorker.Result.class, result -&gt; {
+                        Throwable failure = result.failure();
+                        while (failure instanceof CompletionException &amp;&amp; failure.getCause() != null) {
+                            failure = failure.getCause();
+                        }
+                        Duration delay = interval;
+                        UserSessionActor.Event event;
+                        if (failure == null) {
+                            boolean initial = state.cursor == null;
+                            var posts = result.posts();
+                            event = new UserSessionActor.Posts(initial, posts);
+                            if (!posts.isEmpty()) {
+                                state.cursor = (initial ? posts.getFirst() : posts.getLast()).getId();
+                            } else if (initial) {
+                                // Mastodon's lower bound lets an initially empty feed catch up in batches.
+                                state.cursor = &quot;0&quot;;
+                            }
+                            state.failures = 0;
+                        } else {
+                            var error = failure instanceof MastodonException known ? known :
+                                    new MastodonException(503, &quot;Unable to retrieve live posts.&quot;);
+                            event = new UserSessionActor.Problem(error.getMessage(), error.retryable());
+                            if (!error.retryable()) {
+                                session.tell(new UserSessionActor.Update(generation, event));
+                                return Behaviors.stopped();
+                            }
+                            delay = interval.multipliedBy(1L &lt;&lt; Math.min(state.failures, 5));
+                            state.failures = Math.min(state.failures + 1, 5);
+                            if (error.retryAfter().compareTo(delay) &gt; 0) {
+                                delay = error.retryAfter();
+                            }
+                        }
+                        timers.startSingleTimer(Poll.NOW, delay);
+                        session.tell(new UserSessionActor.Update(generation, event));
+                        return Behaviors.same();
+                    }).build();
+        }));
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

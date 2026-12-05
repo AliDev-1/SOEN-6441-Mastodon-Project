@@ -1,5 +1,30 @@
 # Architecture overview
 
+## Delivery 2 request flow
+
+```mermaid
+flowchart TD
+    Browser <-->|WebSocket| Bridge[LiveSocketBridge]
+    Bridge --> Session[UserSessionActor per connection]
+    Session --> Supervisor[LiveSearchSupervisor per active search]
+    Supervisor --> Worker[TimelineWorker per fetch]
+    Worker --> Client[MastodonClient]
+    Client -->|HTTPS GET| API[Mastodon hashtag timeline]
+    Client --> Mapper[JSON mapper and HTML text extraction]
+    Bridge --> Cache[SearchService immutable revisions]
+    Browser -->|saved page or analysis GET| Controller[ApplicationController]
+    Controller --> Cache
+    Controller --> Readers[ReadabilityActor and WordStatisticsActor]
+    Readers --> Services[D1 local analysis services]
+    Controller --> Views[Twirl HTML response]
+```
+
+The bridge forwards accepted search events to the browser and publishes live
+revisions into the HTTP routes' shared cache. The phase sections below explain
+the actor messages and ownership in detail.
+
+## Delivery 1 foundation
+
 MAWA uses one Java Play application controller, server-rendered Twirl pages,
 a nonblocking REST adapter, and an in-memory page cache. This diagram represents
 the implemented Delivery 1 application.
@@ -107,8 +132,7 @@ the outcome. The supervisor owns the cursor and schedules the next worker
 after completion. On transient failures it retains the cursor and doubles
 the retry delay up to 32 polling intervals, respecting longer Retry-After
 values. Authentication or configuration errors stop that search. The user
-session remains available for further searches. The browser socket adapter
-is a later implementation phase.
+session remains available for further searches.
 
 ## Delivery 2 phase 4 — Individual analysis actors
 
@@ -132,25 +156,24 @@ sends the hashtag as a text frame. The bridge returns JSON events:
 | Event | Browser behavior |
 | --- | --- |
 | started | Show the normalized hashtag and session history and clear the previous feed. |
-| posts | Render the initial batch or append the worker's ordered, deduplicated updates. |
+| posts | Render the initial batch or insert each new post at its position in the newest-first feed. |
 | problem | Display the safe error and indicate when the supervisor is retrying. |
 
 Post content and author fields render as DOM text. The bridge forwards original
 links validated by the server mapper. Closing the stream stops its actors.
 Submitting another search after a disconnect opens a new session. The ordinary
-GET form remains available when JavaScript is disabled. Saved revisions and
-analysis links for incoming live batches are scheduled for D2 phase 6.
+GET form remains available when JavaScript is disabled. Phase 6 connects incoming batches to saved revisions and analysis links.
 
 ## Delivery 2 phase 6 — Saved live revisions
 
 The connection bridge retains the current feed in display order. Each initial
-or appended batch publishes an immutable SearchPage in the shared cache and
+or subsequent batch publishes an immutable SearchPage in the shared cache and
 includes its saved-page, word-statistics and older-page URLs in the socket
 event. The browser updates all detail links to the displayed revision. A copied
 URL continues to identify its original revision until cache expiry or eviction.
 
 Older navigation uses the oldest post in the seed, or the first incoming post
-after an empty seed. Appending newer posts preserves that boundary. Older pages
+after an empty seed. Inserting new posts preserves that boundary. Older pages
 share the underlying hashtag/cursor fetch; each navigation entry retains its
 exact parent ID for the Previous link. Live revisions and navigation entries
 share the existing 100-entry, ten-minute cache with ordinary searches.

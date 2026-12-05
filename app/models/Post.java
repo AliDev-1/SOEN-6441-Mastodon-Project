@@ -1,6 +1,9 @@
 package models;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -11,6 +14,11 @@ import java.util.Objects;
  * @author Nabeel Ali
  */
 public final class Post {
+    /** Shared display format for posts across all search views. */
+    private static final DateTimeFormatter PUBLICATION_TIME = DateTimeFormatter
+            .ofPattern("MMM d, uuuu 'at' h:mm a z", Locale.US)
+            .withZone(ZoneId.of("America/Toronto"));
+
     /** Stores the opaque post identifier. */
     private final String id;
     /** Stores the author display name. */
@@ -89,6 +97,15 @@ public final class Post {
      */
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Formats the publication instant in Toronto's local time.
+     * @return the date and time with its seasonal EST or EDT abbreviation
+     * @author Nabeel Ali
+     */
+    public String getPublicationLabel() {
+        return PUBLICATION_TIME.format(createdAt);
     }
 
     /**

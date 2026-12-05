@@ -7,7 +7,7 @@
         <h2 class="author">@post.getAuthorName()</h2>
         <p class="handle">@@@post.getAuthorHandle()</p>
         <dl class="metadata">
-            <div><dt>Published (UTC)</dt><dd><time datetime="@post.getCreatedAt().toString()">@post.getCreatedAt().toString()</time></dd></div>
+            <div><dt>Published</dt><dd><time datetime="@post.getCreatedAt().toString()">@post.getPublicationLabel()</time></dd></div>
             <div><dt>Language</dt><dd>@post.getLanguage()</dd></div>
             <div><dt>Visibility</dt><dd>@post.getVisibility()</dd></div>
         </dl>
