@@ -127,3 +127,9 @@ The project has eleven phases. Phase 11 (Documentation) is the final phase.
 
 Nabeel requested “go ahead and implement phase 3”. Codex assisted with implementation
 of the typed actors, retry metadata, Java TestKit tests and verification notes.
+
+## Delivery 2 phase 4 — Individual analysis actors
+
+Nabeel requested “go ahead and implement phase 4”. Codex assisted with the
+typed request and reply messages, Play controller integration, actor tests,
+and documentation.

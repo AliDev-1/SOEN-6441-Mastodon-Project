@@ -109,3 +109,15 @@ the retry delay up to 32 polling intervals, respecting longer Retry-After
 values. Authentication or configuration errors stop that search. The user
 session remains available for further searches. The browser socket adapter
 is a later implementation phase.
+
+## Delivery 2 phase 4 — Individual analysis actors
+
+Play injects one AnalysisActors instance per application. It starts the typed
+ReadabilityActor and WordStatisticsActor inside Play's ActorSystem. The controller
+first obtains a SearchPage, then asynchronously asks for an analysis of that
+snapshot. Results and cached-page views request per-post scores. Post details
+request a post and its score together. A missing ID gets a controlled 404 reply
+and the actor can answer the next request. The statistics view requests counts
+for the supplied snapshot. Both actors reuse their D1 calculators, including
+the Java Streams word-counting pipeline. A five-second ask timeout bounds the
+controller's wait for a local actor reply.

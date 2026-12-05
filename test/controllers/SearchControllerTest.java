@@ -114,7 +114,7 @@ public class SearchControllerTest extends WithApplication {
     public void escapesInvalidInputOnError() {
         String input = "\"><script>bad()</script>";
         when(searches.search(input, null)).thenReturn(CompletableFuture.failedFuture(new MastodonException(400, "Invalid hashtag")));
-        Result result = new ApplicationController(searches, new services.ReadabilityService(), new services.WordStatisticsService()).search(input).toCompletableFuture().join();
+        Result result = app.injector().instanceOf(ApplicationController.class).search(input).toCompletableFuture().join();
         Document doc = Jsoup.parse(contentAsString(result));
         assertEquals(input, doc.selectFirst("input").val());
         assertTrue(doc.select("script").isEmpty());
@@ -127,7 +127,7 @@ public class SearchControllerTest extends WithApplication {
     public void waitsAsynchronouslyAndHidesUnexpectedFailures() {
         CompletableFuture<SearchPage> pending = new CompletableFuture<>();
         when(searches.search("java", null)).thenReturn(pending);
-        var result = new ApplicationController(searches, new services.ReadabilityService(), new services.WordStatisticsService()).search("java").toCompletableFuture();
+        var result = app.injector().instanceOf(ApplicationController.class).search("java").toCompletableFuture();
         assertFalse(result.isDone());
         pending.completeExceptionally(new IllegalStateException("private credential details"));
         assertEquals(500, result.join().status());
@@ -135,7 +135,7 @@ public class SearchControllerTest extends WithApplication {
         assertTrue(contentAsString(result.join()).contains("Something went wrong while searching. Please try again."));
         // A wrapper without a cause is also handled without revealing its text.
         when(searches.search("java", null)).thenReturn(CompletableFuture.failedFuture(new CompletionException("private", null)));
-        assertEquals(500, new ApplicationController(searches, new services.ReadabilityService(), new services.WordStatisticsService()).search("java").toCompletableFuture().join().status());
+        assertEquals(500, app.injector().instanceOf(ApplicationController.class).search("java").toCompletableFuture().join().status());
     }
     /** Verifies real validation and cache reuse across repeated browser requests.
      * @author Nabeel Ali
@@ -336,7 +336,7 @@ public class SearchControllerTest extends WithApplication {
     public void resolvesDetailsAsynchronously() {
         CompletableFuture<SearchPage> pending = new CompletableFuture<>();
         when(searches.cachedPage("pending")).thenReturn(pending);
-        var result = new ApplicationController(searches, new services.ReadabilityService(), new services.WordStatisticsService()).details("pending", "missing", 1).toCompletableFuture();
+        var result = app.injector().instanceOf(ApplicationController.class).details("pending", "missing", 1).toCompletableFuture();
         assertFalse(result.isDone());
         pending.complete(new SearchPage("pending", "java", "", List.of()));
         assertEquals(404, result.join().status());
@@ -399,7 +399,7 @@ public class SearchControllerTest extends WithApplication {
         verifyNoInteractions(searches);
         CompletableFuture<SearchPage> pending = new CompletableFuture<>();
         when(searches.cachedPage("pending")).thenReturn(pending);
-        var result = new ApplicationController(searches, new services.ReadabilityService(), new services.WordStatisticsService())
+        var result = app.injector().instanceOf(ApplicationController.class)
                 .words("pending", 1).toCompletableFuture();
         assertFalse(result.isDone());
         pending.completeExceptionally(new MastodonException(410, "Please search again."));

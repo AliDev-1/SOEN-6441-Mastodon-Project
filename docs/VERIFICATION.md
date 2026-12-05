@@ -124,3 +124,13 @@ session isolation, history, stale replies, cursor advancement, duplicate
 suppression, disconnect cleanup, transient recovery, rate-limit timing and
 permanent errors. A separate client test checks Retry-After header parsing.
 Socket creation and browser delivery are tracked under D2 phase 5.
+
+## Delivery 2 phase 4 — Individual analysis actors
+
+Ran `sbt -batch test jacoco javadoc`. All 98 tests passed in both runs.
+JaCoCo reported 332/332 measured lines, 150/150 branches and 84/84 methods.
+Javadoc generation succeeded. Java Typed TestKit verified the six-word
+readability example, a missing post followed by a successful reply from
+the same actor, and exact frequencies for “Cat cat dog” followed by an empty
+snapshot. Controller and application-flow tests exercised the real actors
+through results, details and statistics routes with simulated Mastodon data.

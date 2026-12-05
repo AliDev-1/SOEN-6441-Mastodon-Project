@@ -2,9 +2,7 @@ package controllers;
 
 import jakarta.inject.Inject;
 import services.SearchService;
-import services.ReadabilityService;
-import services.WordStatisticsService;
-import models.Post;
+import actors.AnalysisActors;
 import models.SearchPage;
 import services.MastodonException;
 import java.util.concurrent.CompletionException;
@@ -25,24 +23,20 @@ public class ApplicationController extends Controller {
 
     /** Coordinates validated, cached searches. */
     private final SearchService searches;
-    /** Calculates local readability estimates from the cached posts. */
-    private final ReadabilityService readability;
-    /** Counts words from the displayed cached page. */
-    private final WordStatisticsService wordStatistics;
+    /** Sends analysis requests to the dedicated task actors. */
+    private final AnalysisActors analysis;
 
     /**
      * Creates the application controller for Play dependency injection.
      *
      * @param searches the asynchronous search service
-     * @param readability the local readability calculator
-     * @param wordStatistics the local word-frequency analyzer
+     * @param analysis the asynchronous analysis actors
      * @author Nabeel Ali
      */
     @Inject
-    public ApplicationController(SearchService searches, ReadabilityService readability, WordStatisticsService wordStatistics) {
+    public ApplicationController(SearchService searches, AnalysisActors analysis) {
         this.searches = searches;
-        this.readability = readability;
-        this.wordStatistics = wordStatistics;
+        this.analysis = analysis;
     }
 
     /**
@@ -65,7 +59,7 @@ public class ApplicationController extends Controller {
     public CompletionStage<Result> search(String hashtag) {
         // Service validation, caching and HTTP work remain outside the controller.
         return searches.search(hashtag, null)
-                .thenApply(page -> renderPage(page, 1))
+                .thenCompose(page -> renderPage(page, 1))
                 .exceptionally(failure -> searchError(hashtag, failure));
     }
 
@@ -80,7 +74,7 @@ public class ApplicationController extends Controller {
         if (invalidPageNumber(pageNumber)) {
             return CompletableFuture.completedFuture(searchError("", new MastodonException(400, "Invalid page number. Please search again.")));
         }
-        return searches.cachedPage(id).thenApply(page -> renderPage(page, pageNumber))
+        return searches.cachedPage(id).thenCompose(page -> renderPage(page, pageNumber))
                 .exceptionally(failure -> searchError("", failure));
     }
 
@@ -112,10 +106,9 @@ public class ApplicationController extends Controller {
         if (invalidPageNumber(pageNumber)) {
             return CompletableFuture.completedFuture(searchError("", new MastodonException(400, "Invalid page number. Please search again.")));
         }
-        return searches.cachedPage(id).thenApply(page -> {
-            Post post = readability.findPost(page, postId);
-            return ok(views.html.details.render(page, post, readability.analyze(post), pageNumber));
-        }).exceptionally(failure -> searchError("", failure));
+        return searches.cachedPage(id).thenCompose(page -> analysis.detail(page, postId)
+                .thenApply(detail -> ok(views.html.details.render(page, detail.post(), detail.score(), pageNumber))))
+                .exceptionally(failure -> searchError("", failure));
     }
 
     /**
@@ -130,7 +123,8 @@ public class ApplicationController extends Controller {
             return CompletableFuture.completedFuture(searchError("", new MastodonException(400, "Invalid page number. Please search again.")));
         }
         return searches.cachedPage(id)
-                .thenApply(page -> ok(views.html.wordStatistics.render(page, wordStatistics.analyze(page), pageNumber)))
+                .thenCompose(page -> analysis.words(page)
+                        .thenApply(counts -> ok(views.html.wordStatistics.render(page, counts, pageNumber))))
                 .exceptionally(failure -> searchError("", failure));
     }
 
@@ -141,8 +135,9 @@ public class ApplicationController extends Controller {
      * @return the successful HTML response
      * @author Nabeel Ali
      */
-    private Result renderPage(SearchPage page, int pageNumber) {
-        return ok(views.html.results.render(page, searches.previousPageId(page), pageNumber, readability.analyzePage(page)));
+    private CompletionStage<Result> renderPage(SearchPage page, int pageNumber) {
+        return analysis.overview(page).thenApply(scores ->
+                ok(views.html.results.render(page, searches.previousPageId(page), pageNumber, scores)));
     }
 
     /**
